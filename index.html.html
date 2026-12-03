@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบตรวจเอกสารของกระบวนการทำวิทยานิพนธ์/สารนิพนธ์</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Sarabun & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'Inter', 'sans-serif'],
+                        sarabun: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            50: '#f0f4f8',
+                            100: '#d9e2ec',
+                            200: '#bcccdc',
+                            300: '#9fb3c8',
+                            400: '#829ab1',
+                            500: '#627d98',
+                            600: '#486581',
+                            700: '#334e68',
+                            800: '#243b53',
+                            900: '#102a43',
+                            950: '#0a1929',
+                        },
+                        gold: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            200: '#fde68a',
+                            300: '#fcd34d',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f4f8;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #9fb3c8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #627d98;
+        }
+
+        /* A4 Paper Styling for Print Preview */
+        .a4-paper {
+            width: 210mm;
+            height: 297mm;
+            max-height: 297mm;
+            padding: 10mm 14mm;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            font-family: 'Sarabun', sans-serif;
+            color: #000000;
+            font-size: 12.5px;
+            line-height: 1.32;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4px;
+            margin-bottom: 6px;
+        }
+        .doc-table th, .doc-table td {
+            border: 1px solid #000000;
+            padding: 3px 6px;
+            vertical-align: top;
+        }
+        .doc-table th {
+            background-color: #f3f4f6;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .dotted-line {
+            display: inline-block;
+            border-bottom: 1px dotted #000;
+            min-width: 80px;
+            padding: 0 4px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        /* Print Media Query */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 12mm;
+            }
+            body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-modal {
+                position: static !important;
+                background: white !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #print-modal-container {
+                box-shadow: none !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .a4-paper {
+                width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                font-size: 12px !important;
+                line-height: 1.3 !important;
+                overflow: visible !important;
+            }
+            .doc-table th {
+                background-color: #f3f4f6 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-navy-800 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- Main App Container -->
+    <div id="app-wrapper" class="min-h-screen flex flex-col no-print">
+        
+        <!-- Top Header Bar -->
+        <header class="bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 text-white shadow-lg border-b-4 border-gold-500 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center text-navy-950 shadow-md shrink-0">
+                        <i class="fa-solid fa-graduation-cap text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-wide text-white leading-tight">
+                            ระบบตรวจเอกสารของกระบวนการทำวิทยานิพนธ์/สารนิพนธ์
+                        </h1>
+                        <p class="text-xs sm:text-sm text-navy-200 font-light">
+                            Graduate Studies Document Verification & Checklist System
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Action Toolbar -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="saveToLocalStorage(true)" class="px-3 py-2 rounded-lg bg-navy-700 hover:bg-navy-600 text-white text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-navy-600 shadow-sm" title="บันทึกข้อมูลลงเบราว์เซอร์">
+                        <i class="fa-solid fa-floppy-disk text-gold-400"></i>
+                        <span>บันทึกข้อมูล</span>
+                    </button>
+                    <button onclick="loadSampleData()" class="px-3 py-2 rounded-lg bg-navy-700 hover:bg-navy-600 text-white text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-navy-600 shadow-sm" title="โหลดข้อมูลตัวอย่างเพื่อทดสอบ">
+                        <i class="fa-solid fa-wand-magic-sparkles text-sky-300"></i>
+                        <span>โหลดตัวอย่าง</span>
+                    </button>
+                    <button onclick="requestClearForm()" class="px-3 py-2 rounded-lg bg-rose-900/80 hover:bg-rose-800 text-rose-100 text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-rose-700/60 shadow-sm" title="ล้างข้อมูลทั้งหมดในแบบฟอร์มนี้">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>ล้างข้อมูล</span>
+                    </button>
+                    <button onclick="openPreviewModal()" class="px-4 py-2 rounded-lg bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-md">
+                        <i class="fa-solid fa-file-lines"></i>
+                        <span>ออกเอกสาร / พิมพ์</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Form Selection Tabs -->
+        <div class="bg-white border-b border-slate-200 shadow-sm sticky top-[76px] md:top-[68px] z-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex overflow-x-auto py-2.5 gap-2 no-scrollbar" id="form-tabs">
+                    <!-- Tabs generated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left/Main Form Column (8 cols) -->
+                <div class="lg:col-span-8 space-y-6">
+                    
+                    <!-- Form Header Banner -->
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1.5 h-full bg-navy-800"></div>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-navy-50 text-navy-800 text-xs font-bold border border-navy-200 mb-2">
+                                    <i class="fa-solid fa-file-signature text-gold-600"></i>
+                                    <span id="form-badge">แบบฟอร์ม บฑ.35 / GR.35</span>
+                                </div>
+                                <h2 id="form-title" class="text-lg sm:text-xl font-bold text-navy-950 leading-snug">
+                                    การตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบวัดคุณสมบัติ (Qualifying Examination)
+                                </h2>
+                                <p id="form-subtitle" class="text-sm text-slate-500 mt-0.5">
+                                    ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 1: Student Information -->
+                    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                        <div class="flex items-center gap-2.5 pb-3 mb-4 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-navy-100 text-navy-800 flex items-center justify-center font-bold text-sm">
+                                <i class="fa-solid fa-user-graduate"></i>
+                            </div>
+                            <h3 class="text-base sm:text-lg font-bold text-navy-900">1. ข้อมูลนักศึกษา (Student Information)</h3>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    ชื่อ - นามสกุล <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" id="studentName" oninput="updateField('studentName', this.value)"
+                                    placeholder="เช่น นายสมชาย ใจดี"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-600/20 outline-none transition text-sm">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    รหัสประจำตัวนักศึกษา <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" id="studentId" oninput="updateField('studentId', this.value)"
+                                    placeholder="เช่น 6638001234"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-600/20 outline-none transition text-sm">
+                            </div>
+
+                            <div class="sm:col-span-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">ประเภทนักศึกษา</label>
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                                        <input type="radio" name="studentType" value="regular" onchange="updateField('studentType', 'regular')"
+                                            class="w-4 h-4 text-navy-800 focus:ring-navy-600">
+                                        <span class="text-sm font-medium text-slate-800">นักศึกษาทั่วไป</span>
+                                    </label>
+                                    <div class="flex-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                                            <input type="radio" name="studentType" value="scholarship" onchange="updateField('studentType', 'scholarship')"
+                                                class="w-4 h-4 text-navy-800 focus:ring-navy-600">
+                                            <span class="text-sm font-medium text-slate-800">นักศึกษาทุน</span>
+                                        </label>
+                                        <input type="text" id="scholarshipName" oninput="updateField('scholarshipName', this.value)"
+                                            placeholder="ระบุชื่อทุนการศึกษา (ถ้ามี)..."
+                                            class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:border-navy-600 focus:ring-2 focus:ring-navy-600/20 outline-none transition text-sm disabled:bg-slate-100 disabled:text-slate-400">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 2: Checklist Table -->
+                    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-navy-100 text-navy-800 flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-list-check"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base sm:text-lg font-bold text-navy-900">2. รายการตรวจสอบ (Checklist)</h3>
+                                    <p class="text-xs text-slate-500">ตรวจสอบความถูกต้องตามเกณฑ์บัณฑิตวิทยาลัยและระบุหมายเหตุ</p>
+                                </div>
+                            </div>
+                            <button onclick="checkAllValid()" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-check-double"></i>
+                                <span>ติ๊กถูกต้องทั้งหมด</span>
+                            </button>
+                        </div>
+
+                        <!-- Dynamic Checklist Container -->
+                        <div id="checklist-container" class="space-y-3">
+                            <!-- Rendered dynamically by JS -->
+                        </div>
+                    </section>
+
+                    <!-- Section 3: Officer & Reviewer Decision -->
+                    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-navy-100 text-navy-800 flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-stamp"></i>
+                                </div>
+                                <h3 class="text-base sm:text-lg font-bold text-navy-900">3. ผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน</h3>
+                            </div>
+                        </div>
+
+                        <div id="decision-cards-grid" class="grid grid-cols-1 gap-4">
+                            <!-- Box 1: Always visible -->
+                            <div id="decision-card-1" class="rounded-xl border-2 border-navy-700 bg-navy-50/30 p-4 transition">
+                                <div class="mb-3 pb-2 border-b border-slate-200/80">
+                                    <span id="card-1-badge" class="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-navy-800 text-white mb-2">
+                                        ผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน
+                                    </span>
+                                    <div class="text-sm font-bold text-navy-950 leading-snug space-y-1.5">
+                                        <label class="flex items-center gap-2 cursor-pointer">
+                                            <input type="checkbox" id="opt1CheckApprove" onchange="handleDecisionCheckbox('opt1CheckApprove', this.checked)"
+                                                class="w-4 h-4 rounded text-navy-800 focus:ring-navy-600">
+                                            <span>เห็นสมควรอนุมัติดำเนินการ</span>
+                                        </label>
+                                        <label class="flex items-center gap-2 cursor-pointer">
+                                            <input type="checkbox" id="opt1CheckNotify" onchange="handleDecisionCheckbox('opt1CheckNotify', this.checked)"
+                                                class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500">
+                                            <span>เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="space-y-2.5">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">ผู้รับผิดชอบงานตรวจสอบ</label>
+                                        <input type="text" id="opt1Officer" oninput="updateField('opt1Officer', this.value)"
+                                            placeholder="ลงชื่อ/พิมพ์ชื่อเจ้าหน้าที่"
+                                            class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                    </div>
+                                    <div>
+                                        <label id="opt1OfficerDateLabel" class="block text-xs font-semibold text-slate-600 mb-1">เมื่อวันที่</label>
+                                        <div class="relative flex items-center">
+                                            <input type="text" id="opt1OfficerDate"
+                                                oninput="updateField('opt1OfficerDate', this.value)"
+                                                onblur="formatDateInput('opt1OfficerDate')"
+                                                placeholder="เช่น 30 พ.ย. 69 หรือ 30/11/2569"
+                                                class="w-full pl-3 pr-9 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                            <button type="button" onclick="toggleThaiCalendar(event, 'opt1OfficerDate')"
+                                                class="absolute right-1.5 w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500 hover:text-navy-700 transition" title="เลือกวันที่จากปฏิทิน">
+                                                <i class="fa-regular fa-calendar"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="pt-1 border-t border-slate-200/70">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">หัวหน้างานผู้ตรวจทาน</label>
+                                        <input type="text" id="opt1Reviewer" oninput="updateField('opt1Reviewer', this.value)"
+                                            placeholder="ลงชื่อ/พิมพ์ชื่อหัวหน้างาน"
+                                            class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                    </div>
+                                    <div>
+                                        <label id="opt1ReviewerDateLabel" class="block text-xs font-semibold text-slate-600 mb-1">เมื่อวันที่</label>
+                                        <div class="relative flex items-center">
+                                            <input type="text" id="opt1ReviewerDate"
+                                                oninput="updateField('opt1ReviewerDate', this.value)"
+                                                onblur="formatDateInput('opt1ReviewerDate')"
+                                                placeholder="เช่น 1 ธ.ค. 69 หรือ 1/12/2569"
+                                                class="w-full pl-3 pr-9 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                            <button type="button" onclick="toggleThaiCalendar(event, 'opt1ReviewerDate')"
+                                                class="absolute right-1.5 w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500 hover:text-navy-700 transition" title="เลือกวันที่จากปฏิทิน">
+                                                <i class="fa-regular fa-calendar"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Box 2: Appears automatically when 'เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป' is checked -->
+                            <div id="decision-card-2" class="hidden rounded-xl border-2 border-emerald-600 bg-emerald-50/30 p-4 transition">
+                                <div class="mb-3 pb-2 border-b border-emerald-200/80">
+                                    <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-700 text-white mb-2">
+                                        กล่องที่ 2 : หลังหลักสูตรดำเนินการเรียบร้อยแล้ว
+                                    </span>
+                                    <label class="flex items-start gap-2 cursor-pointer text-sm font-bold text-navy-950 leading-snug">
+                                        <input type="checkbox" id="opt2CheckApprove" onchange="updateField('opt2CheckApprove', this.checked)"
+                                            class="mt-1 w-4 h-4 rounded text-emerald-700 focus:ring-emerald-600">
+                                        <div>
+                                            <div>เห็นสมควรอนุมัติดำเนินการ</div>
+                                            <div class="text-xs font-normal text-slate-600 mt-0.5">เนื่องจากหลักสูตรดำเนินการเรียบร้อยแล้ว</div>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="space-y-2.5">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">ผู้รับผิดชอบงานตรวจสอบ</label>
+                                        <input type="text" id="opt2Officer" oninput="updateField('opt2Officer', this.value)"
+                                            placeholder="ลงชื่อ/พิมพ์ชื่อเจ้าหน้าที่"
+                                            class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">เมื่อวันที่ (วันที่ส่งอนุมัติ)</label>
+                                        <div class="relative flex items-center">
+                                            <input type="text" id="opt2OfficerDate"
+                                                oninput="updateField('opt2OfficerDate', this.value)"
+                                                onblur="formatDateInput('opt2OfficerDate')"
+                                                placeholder="เช่น 5 ธ.ค. 69 หรือ 5/12/2569"
+                                                class="w-full pl-3 pr-9 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                            <button type="button" onclick="toggleThaiCalendar(event, 'opt2OfficerDate')"
+                                                class="absolute right-1.5 w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500 hover:text-navy-700 transition" title="เลือกวันที่จากปฏิทิน">
+                                                <i class="fa-regular fa-calendar"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="pt-1 border-t border-emerald-200/70">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">หัวหน้างานผู้ตรวจทาน</label>
+                                        <input type="text" id="opt2Reviewer" oninput="updateField('opt2Reviewer', this.value)"
+                                            placeholder="ลงชื่อ/พิมพ์ชื่อหัวหน้างาน"
+                                            class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">เมื่อวันที่ (วันที่ส่งอนุมัติ)</label>
+                                        <div class="relative flex items-center">
+                                            <input type="text" id="opt2ReviewerDate"
+                                                oninput="updateField('opt2ReviewerDate', this.value)"
+                                                onblur="formatDateInput('opt2ReviewerDate')"
+                                                placeholder="เช่น 6 ธ.ค. 69 หรือ 6/12/2569"
+                                                class="w-full pl-3 pr-9 py-1.5 rounded-lg border border-slate-300 text-sm focus:border-navy-600 outline-none bg-white">
+                                            <button type="button" onclick="toggleThaiCalendar(event, 'opt2ReviewerDate')"
+                                                class="absolute right-1.5 w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500 hover:text-navy-700 transition" title="เลือกวันที่จากปฏิทิน">
+                                                <i class="fa-regular fa-calendar"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 4: Exam Result Recording (Conditional per Form) -->
+                    <section id="exam-result-section" class="hidden bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                        <!-- Hidden as requested -->
+                    </section>
+
+                </div>
+
+                <!-- Right Sidebar: Status & Summary Panel (4 cols) -->
+                <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-[132px]">
+                    
+                    <!-- Completeness Status Card -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="font-bold text-navy-950 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-clipboard-check text-gold-600"></i>
+                                สรุปสถานะการตรวจสอบ
+                            </h4>
+                            <span id="status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                                กำลังตรวจสอบ
+                            </span>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="mb-4">
+                            <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                                <span>ความคืบหน้าการตรวจรายการ</span>
+                                <span id="progress-text">0 / 0 รายการ (0%)</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
+                                <div id="progress-bar" class="bg-navy-800 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Counters -->
+                        <div class="grid grid-cols-3 gap-2 text-center mb-4">
+                            <div class="bg-emerald-50 border border-emerald-200/80 rounded-xl p-2.5">
+                                <div id="count-valid" class="text-lg font-bold text-emerald-700">0</div>
+                                <div class="text-xs font-medium text-emerald-800">ถูกต้อง</div>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-200/80 rounded-xl p-2.5">
+                                <div id="count-invalid" class="text-lg font-bold text-rose-700">0</div>
+                                <div class="text-xs font-medium text-rose-800">ไม่ถูกต้อง</div>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                                <div id="count-pending" class="text-lg font-bold text-slate-700">0</div>
+                                <div class="text-xs font-medium text-slate-600">รอตรวจ/อื่นๆ</div>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Alert Box -->
+                        <div id="validation-alerts" class="space-y-2 text-xs">
+                            <!-- Alerts injected by JS -->
+                        </div>
+
+                        <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col gap-2.5">
+                            <button onclick="openPreviewModal()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-navy-900 to-navy-800 hover:from-navy-800 hover:to-navy-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-print text-gold-400"></i>
+                                <span>ดูตัวอย่างเอกสาร A4 / พิมพ์ PDF</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Help Card -->
+                    <div class="bg-navy-900 text-white rounded-2xl p-5 shadow-sm border border-navy-800">
+                        <h4 class="font-bold text-sm text-gold-400 flex items-center gap-2 mb-2">
+                            <i class="fa-solid fa-circle-info"></i>
+                            คำแนะนำการใช้งานระบบ
+                        </h4>
+                        <ul class="text-xs text-navy-100 space-y-2 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-gold-400 mt-0.5"></i>
+                                <span>ข้อมูลจะถูกบันทึกอัตโนมัติในเครื่องของคุณ (LocalStorage) แยกตามแต่ละแบบฟอร์ม</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-gold-400 mt-0.5"></i>
+                                <span>เมื่อกด <strong>"ออกเอกสาร / พิมพ์"</strong> ระบบจะจัดหน้าขนาด A4 มาตรฐานราชการ สามารถสั่งพิมพ์หรือเลือก <em>Save as PDF</em> ได้ทันที</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Confirm Clear Modal (Custom UI instead of window.confirm) -->
+    <div id="clear-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl mb-4 mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-center text-slate-900 mb-2">ยืนยันการล้างข้อมูลแบบฟอร์ม?</h3>
+            <p class="text-sm text-slate-600 text-center mb-6">
+                ข้อมูลทั้งหมดในแบบฟอร์ม <span id="clear-modal-form-name" class="font-bold text-navy-900"></span> จะถูกรีเซ็ตเป็นค่าเริ่มต้น คุณต้องการดำเนินการต่อหรือไม่?
+            </p>
+            <div class="flex gap-3">
+                <button onclick="closeClearModal()" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">
+                    ยกเลิก
+                </button>
+                <button onclick="confirmClearForm()" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition">
+                    ล้างข้อมูลทันที
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print / A4 Preview Modal -->
+    <div id="print-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden overflow-y-auto p-2 sm:p-6">
+        <div id="print-modal-container" class="max-w-4xl mx-auto">
+            
+            <!-- Modal Control Bar (Hidden when printing) -->
+            <div class="bg-navy-950 text-white px-4 sm:px-6 py-3.5 rounded-t-2xl flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10 shadow-lg no-print border-b border-navy-800">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-pdf text-gold-400 text-lg"></i>
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base">ตัวอย่างเอกสารราชการ (ขนาด A4)</h3>
+                        <p class="text-xs text-navy-300">ตรวจสอบความเรียบร้อยก่อนสั่งพิมพ์หรือบันทึกเป็น PDF</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-print"></i>
+                        <span>พิมพ์ / บันทึก PDF</span>
+                    </button>
+                    <button onclick="closePreviewModal()" class="w-9 h-9 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-300 hover:text-white flex items-center justify-center transition" title="ปิดหน้าต่าง">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- A4 Sheet Wrapper -->
+            <div class="bg-slate-200/90 p-3 sm:p-8 rounded-b-2xl overflow-x-auto no-print-bg">
+                <div id="a4-document-content" class="a4-paper">
+                    <!-- Rendered A4 HTML goes here -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Custom Thai Calendar Popover -->
+    <div id="thai-calendar-popover" onclick="event.stopPropagation()"
+        class="fixed z-50 hidden bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 w-72 select-none no-print">
+        <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-100">
+            <button type="button" onclick="changeCalMonth(-1)"
+                class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <div id="cal-month-year" class="font-bold text-sm text-navy-950">ธันวาคม 2569</div>
+            <button type="button" onclick="changeCalMonth(1)"
+                class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 mb-1">
+            <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+        </div>
+        <div id="cal-days-grid" class="grid grid-cols-7 gap-1 text-center text-xs">
+            <!-- Days injected by JS -->
+        </div>
+        <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+            <button type="button" onclick="clearCalDate()" class="text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded hover:bg-rose-50 transition">
+                ล้างวันที่
+            </button>
+            <button type="button" onclick="selectCalToday()" class="text-navy-800 hover:text-navy-950 font-bold px-2.5 py-1 rounded bg-navy-50 hover:bg-navy-100 transition">
+                เลือกวันนี้
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. FORM DEFINITIONS & SCHEMA (ครบถ้วนตาม PDF ทั้ง 5 ฉบับ)
+        // ============================================================================
+        const FORMS_CONFIG = {
+            'BT35': {
+                code: 'บฑ.35 / GR.35',
+                shortName: 'บฑ.35 (สอบวัดคุณสมบัติ)',
+                headerSubtitle: 'ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์',
+                title: 'การตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบวัดคุณสมบัติ Qualifying Examination (บฑ.35/GR.35)',
+                items: [
+                    { id: '1', text: '1. การสอบวัดคุณสมบัติ Qualifying Examination', isGroup: true },
+                    { id: '1.1', text: '- ลงทะเบียนค่าธรรมเนียมการสอบแล้ว', indent: true },
+                    { id: '1.2', text: '- ชำระค่าธรรมเนียมการสอบ', indent: true },
+                    { id: '2', text: '2. กำหนดสอบวัดคุณสมบัติ', isGroup: true },
+                    { id: '2.1', text: '- วัน, เวลา, สถานที่สอบ ระบุครบถ้วน', indent: true },
+                    { id: '2.2', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
+                    { id: '3', text: '3. คณะกรรมการสอบวัดคุณสมบัติ', isGroup: true },
+                    { id: '3.1', text: '- คุณสมบัติของคณะกรรมการสอบวัดคุณสมบัติ', indent: true },
+                    { id: '3.2', text: '- องค์ประกอบคณะกรรมการสอบวัดคุณสมบัติ', indent: true },
+                ],
+                hasExamResult: false
+            },
+            'BT39': {
+                code: 'บฑ.39 / GR.39',
+                shortName: 'บฑ.39 (สอบโครงร่างฯ)',
+                headerSubtitle: 'ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์',
+                title: 'ลำดับการตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบโครงร่างวิทยานิพนธ์/สารนิพนธ์ (บฑ.39/GR.39)',
+                items: [
+                    { id: '1', text: '1. แต่งตั้งอาจารย์ที่ปรึกษาโครงร่างวิทยานิพนธ์/สารนิพนธ์ แล้ว', isGroup: false },
+                    { id: '2', text: '2. กำหนดสอบโครงร่างวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '2.1', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
+                    { id: '2.2', text: '- ข้อมูลกำหนดสอบ วัน, เวลา และสถานที่สอบ ครบถ้วน', indent: true },
+                    { id: '3', text: '3. คณะกรรมการสอบโครงร่างวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '3.1', text: '- คุณสมบัติคณะกรรมการสอบโครงร่างวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '3.2', text: '- องค์ประกอบคณะกรรมการสอบโครงร่างวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                ],
+                hasExamResult: false
+            },
+            'BT1': {
+                code: 'บฑ.1 / GR.1',
+                shortName: 'บฑ.1 (ตั้ง กก.ที่ปรึกษาฯ)',
+                headerSubtitle: 'ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์',
+                title: 'ลำดับการตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการที่ปรึกษาวิทยานิพนธ์/สารนิพนธ์ (บฑ.1/GR.1)',
+                items: [
+                    { id: '1', text: '1. มีผลสอบ “ผ่าน” โครงร่างวิทยานิพนธ์/สารนิพนธ์', isGroup: false },
+                    { id: '2', text: '2. หัวข้อเรื่องมีทั้งภาษาอังกฤษ/ภาษาไทย (เกณฑ์ 2565 ใช้ภาษาตามเล่มหลักสูตร)', isGroup: false },
+                    { id: '3', text: '3. คณะกรรมการที่ปรึกษาวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '3.1', text: '- คุณสมบัติคณะกรรมการที่ปรึกษาวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '3.2', text: '- องค์ประกอบคณะกรรมการที่ปรึกษาวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                ],
+                hasExamResult: false
+            },
+            'BT2': {
+                code: 'บฑ.2 / GR.2',
+                shortName: 'บฑ.2 (สอบวิทยานิพนธ์ฯ)',
+                headerSubtitle: 'ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์',
+                title: 'ลำดับการตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์ (บฑ.2/GR.2)',
+                items: [
+                    { id: '1', text: '1. ศึกษารายวิชาและได้รับการประเมินผลการศึกษาครบถ้วนตามโครงสร้างหลักสูตรฯ', isGroup: false, hasCreditBlock: true },
+                    { id: '2', text: '2. คะแนนเฉลี่ยตลอดหลักสูตร (G.P.A.) ไม่น้อยกว่า 3.00', isGroup: false, hasGpaInput: true },
+                    { id: '3', text: '3. มีผลสอบ “ผ่าน” ความรู้ภาษาอังกฤษตามเกณฑ์มาตรฐานความรู้ภาษาอังกฤษ', isGroup: false },
+                    { id: '4', text: '4. ระยะเวลาการทำวิจัย วิทยานิพนธ์ไม่น้อยกว่า 90 วัน / สารนิพนธ์ ไม่น้อยกว่า 45 วัน', isGroup: false },
+                    { id: '5', text: '5. คณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '5.1', text: '- คุณสมบัติของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '5.2', text: '- องค์ประกอบของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '6', text: '6. กำหนดสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '6.1', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
+                    { id: '6.2', text: '- ข้อมูลกำหนดสอบ วัน, เวลา, สถานที่สอบ ครบถ้วน', indent: true },
+                    { id: '7', text: '7. เอกสารรับรองจริยธรรม (COA)', isGroup: false },
+                ],
+                hasExamResult: false
+            },
+            'BT27': {
+                code: 'บฑ.27 / GR.27',
+                shortName: 'บฑ.27 (สอบประมวลความรู้)',
+                headerSubtitle: 'ลำดับการตรวจสอบขั้นตอนการอนุมัติแต่งตั้งคณะกรรมการวิทยานิพนธ์/สารนิพนธ์',
+                title: 'ลำดับการตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบประมวลความรู้ Comprehensive Examination (บฑ.27/GR.27)',
+                items: [
+                    { id: '1', text: '1. ข้อมูลกำหนดสอบประมวลความรู้', isGroup: true },
+                    { id: '1.1', text: '- ชำระค่าธรรมเนียมการสอบประมวลความรู้แล้ว', indent: true },
+                    { id: '1.2', text: '- วัน เวลา สถานที่สอบ และรายนามคณะกรรมการสอบฯ ครบถ้วน', indent: true },
+                    { id: '1.3', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
+                ],
+                hasExamResult: false
+            }
+        };
+
+        // ============================================================================
+        // 2. APPLICATION STATE MANAGEMENT
+        // ============================================================================
+        const STORAGE_KEY = 'grad_studies_checklist_v1';
+        let activeFormKey = 'BT35';
+        let appState = {};
+
+        function createDefaultFormState(formKey) {
+            const config = FORMS_CONFIG[formKey];
+            const checklist = {};
+            config.items.forEach(item => {
+                checklist[item.id] = { status: '', note: '' };
+            });
+
+            return {
+                studentName: '',
+                studentId: '',
+                studentType: 'regular',
+                scholarshipName: '',
+                checklist: checklist,
+                bt2Details: {
+                    degreeLevel: 'phd',
+                    phdPlan: '',
+                    phdYear: '',
+                    phdCoreReq: '', phdCoreReg: '',
+                    phdCompReq: '', phdCompReg: '',
+                    phdElecReq: '', phdElecReg: '',
+                    phdThesisReq: '', phdThesisReg: '',
+                    masterPlan: '',
+                    masterYear: '',
+                    masterCoreReq: '', masterCoreReg: '',
+                    masterCompReq: '', masterCompReg: '',
+                    masterElecReq: '', masterElecReg: '',
+                    masterThesisReq: '', masterThesisReg: '',
+                    gpa: ''
+                },
+                opt1CheckApprove: false,
+                opt1CheckNotify: false,
+                opt1Officer: '',
+                opt1OfficerDate: '',
+                opt1Reviewer: '',
+                opt1ReviewerDate: '',
+                opt2CheckApprove: false,
+                opt2Officer: '',
+                opt2OfficerDate: '',
+                opt2Reviewer: '',
+                opt2ReviewerDate: ''
+            };
+        }
+
+        function initState() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    appState = JSON.parse(saved);
+                } catch (e) {
+                    appState = {};
+                }
+            }
+            Object.keys(FORMS_CONFIG).forEach(k => {
+                if (!appState[k]) {
+                    appState[k] = createDefaultFormState(k);
+                } else {
+                    if (appState[k].opt1CheckApprove === undefined) {
+                        appState[k].opt1CheckApprove = (appState[k].officerDecision === 'option1');
+                    }
+                    if (appState[k].opt1CheckNotify === undefined) {
+                        appState[k].opt1CheckNotify = (appState[k].officerDecision === 'option1');
+                    }
+                    if (appState[k].opt2CheckApprove === undefined) {
+                        appState[k].opt2CheckApprove = (appState[k].officerDecision === 'option2');
+                    }
+                }
+            });
+        }
+
+        function saveToLocalStorage(showNotify = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                if (showNotify) {
+                    showToast('บันทึกข้อมูลลงในเครื่องเรียบร้อยแล้ว', 'success');
+                }
+            } catch (e) {
+                if (showNotify) {
+                    showToast('ไม่สามารถบันทึกข้อมูลได้', 'error');
+                }
+            }
+        }
+
+        // ============================================================================
+        // 3. UI RENDERING FUNCTIONS
+        // ============================================================================
+        function renderTabs() {
+            const container = document.getElementById('form-tabs');
+            container.innerHTML = Object.keys(FORMS_CONFIG).map(key => {
+                const cfg = FORMS_CONFIG[key];
+                const isActive = key === activeFormKey;
+                return `
+                    <button onclick="switchForm('${key}')"
+                        class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 border ${
+                            isActive
+                                ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-navy-50 hover:text-navy-900'
+                        }">
+                        <span class="w-2 h-2 rounded-full ${isActive ? 'bg-gold-400' : 'bg-slate-300'}"></span>
+                        <span>${cfg.shortName}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function switchForm(key) {
+            closeThaiCalendar();
+            activeFormKey = key;
+            renderAll();
+        }
+
+        function renderAll() {
+            renderTabs();
+            const cfg = FORMS_CONFIG[activeFormKey];
+            const state = appState[activeFormKey];
+
+            document.getElementById('form-badge').textContent = `แบบฟอร์ม ${cfg.code}`;
+            document.getElementById('form-title').textContent = cfg.title;
+            document.getElementById('form-subtitle').textContent = cfg.headerSubtitle;
+
+            document.getElementById('studentName').value = state.studentName || '';
+            document.getElementById('studentId').value = state.studentId || '';
+            document.querySelectorAll('input[name="studentType"]').forEach(r => {
+                r.checked = (r.value === state.studentType);
+            });
+            const schInput = document.getElementById('scholarshipName');
+            schInput.value = state.scholarshipName || '';
+            schInput.disabled = (state.studentType !== 'scholarship');
+
+            renderChecklist();
+
+            // Decision Cards: Show Box 2 ONLY when 'opt1CheckNotify' (เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป) is checked
+            const isNotifyMode = !!state.opt1CheckNotify;
+            const gridEl = document.getElementById('decision-cards-grid');
+            const card1 = document.getElementById('decision-card-1');
+            const card2 = document.getElementById('decision-card-2');
+            const card1Badge = document.getElementById('card-1-badge');
+            const opt1OffDateLbl = document.getElementById('opt1OfficerDateLabel');
+            const opt1RevDateLbl = document.getElementById('opt1ReviewerDateLabel');
+
+            if (isNotifyMode) {
+                gridEl.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+                card1.className = 'rounded-xl border-2 border-amber-500 bg-amber-50/30 p-4 transition';
+                card1Badge.className = 'inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-amber-600 text-white mb-2';
+                card1Badge.textContent = 'กล่องที่ 1 : แจ้งหลักสูตรดำเนินการต่อไป (วันที่ตีคืน)';
+                opt1OffDateLbl.textContent = 'เมื่อวันที่ (วันที่แจ้ง/ตีคืน)';
+                opt1RevDateLbl.textContent = 'เมื่อวันที่ (วันที่แจ้ง/ตีคืน)';
+                card2.classList.remove('hidden');
+            } else {
+                gridEl.className = 'grid grid-cols-1 gap-4';
+                card1.className = 'rounded-xl border-2 border-navy-700 bg-navy-50/30 p-4 transition';
+                card1Badge.className = 'inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-navy-800 text-white mb-2';
+                card1Badge.textContent = 'ผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน';
+                opt1OffDateLbl.textContent = 'เมื่อวันที่';
+                opt1RevDateLbl.textContent = 'เมื่อวันที่';
+                card2.classList.add('hidden');
+            }
+
+            document.getElementById('opt1CheckApprove').checked = !!state.opt1CheckApprove;
+            document.getElementById('opt1CheckNotify').checked = !!state.opt1CheckNotify;
+            document.getElementById('opt1Officer').value = state.opt1Officer || '';
+            document.getElementById('opt1OfficerDate').value = state.opt1OfficerDate || '';
+            document.getElementById('opt1Reviewer').value = state.opt1Reviewer || '';
+            document.getElementById('opt1ReviewerDate').value = state.opt1ReviewerDate || '';
+
+            document.getElementById('opt2CheckApprove').checked = !!state.opt2CheckApprove;
+            document.getElementById('opt2Officer').value = state.opt2Officer || '';
+            document.getElementById('opt2OfficerDate').value = state.opt2OfficerDate || '';
+            document.getElementById('opt2Reviewer').value = state.opt2Reviewer || '';
+            document.getElementById('opt2ReviewerDate').value = state.opt2ReviewerDate || '';
+
+            updateSummarySidebar();
+        }
+
+        function renderChecklist() {
+            const cfg = FORMS_CONFIG[activeFormKey];
+            const state = appState[activeFormKey];
+            const container = document.getElementById('checklist-container');
+
+            container.innerHTML = cfg.items.map(item => {
+                const itemData = state.checklist[item.id] || { status: '', note: '' };
+                const isGroup = item.isGroup;
+
+                let borderClass = 'border-slate-200 bg-white';
+                if (itemData.status === 'valid') borderClass = 'border-emerald-300 bg-emerald-50/30';
+                else if (itemData.status === 'invalid') borderClass = 'border-rose-300 bg-rose-50/40';
+                else if (itemData.status === 'na') borderClass = 'border-slate-300 bg-slate-50/60';
+                else if (isGroup) borderClass = 'border-navy-100 bg-navy-50/40';
+
+                return `
+                    <div class="rounded-xl border ${borderClass} p-3.5 transition ${item.indent ? 'sm:ml-6' : ''}">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div class="flex-1">
+                                <div class="${isGroup ? 'font-bold text-navy-950 text-sm sm:text-base' : 'font-medium text-slate-800 text-sm'}">
+                                    ${item.text}
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="setItemStatus('${item.id}', 'valid')"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${
+                                        itemData.status === 'valid'
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                            : 'bg-white text-slate-600 border-slate-300 hover:border-emerald-500 hover:text-emerald-700'
+                                    }">
+                                    <i class="fa-solid fa-check"></i>
+                                    <span>ถูกต้อง</span>
+                                </button>
+
+                                <button type="button" onclick="setItemStatus('${item.id}', 'invalid')"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${
+                                        itemData.status === 'invalid'
+                                            ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                            : 'bg-white text-slate-600 border-slate-300 hover:border-rose-500 hover:text-rose-700'
+                                    }">
+                                    <i class="fa-solid fa-xmark"></i>
+                                    <span>ไม่ถูกต้อง</span>
+                                </button>
+
+                                <button type="button" onclick="setItemStatus('${item.id}', 'na')"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                                        itemData.status === 'na'
+                                            ? 'bg-slate-600 text-white border-slate-600 shadow-sm'
+                                            : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                                    }" title="ไม่เกี่ยวข้อง / หัวข้อหลัก">
+                                    <span>-</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        ${item.hasCreditBlock ? renderBT2CreditsBlock() : ''}
+                        ${item.hasGpaInput ? renderBT2GpaBlock() : ''}
+
+                        <div class="mt-2.5 flex items-center gap-2">
+                            <span class="text-xs font-semibold text-slate-400 shrink-0">หมายเหตุ:</span>
+                            <input type="text" value="${escapeHtml(itemData.note || '')}"
+                                oninput="setItemNote('${item.id}', this.value)"
+                                placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..."
+                                class="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white/90 focus:border-navy-500 outline-none text-xs text-slate-700">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderBT2CreditsBlock() {
+            const d = appState['BT2'].bt2Details;
+            const isPhd = d.degreeLevel === 'phd';
+            const phdReqSum = calcSum([d.phdCoreReq, d.phdCompReq, d.phdElecReq, d.phdThesisReq]);
+            const phdRegSum = calcSum([d.phdCoreReg, d.phdCompReg, d.phdElecReg, d.phdThesisReg]);
+            const masReqSum = calcSum([d.masterCoreReq, d.masterCompReq, d.masterElecReq, d.masterThesisReq]);
+            const masRegSum = calcSum([d.masterCoreReg, d.masterCompReg, d.masterElecReg, d.masterThesisReg]);
+
+            return `
+                <div class="mt-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap items-center gap-3 pb-2 border-b border-slate-200">
+                        <span class="text-xs font-bold text-navy-900">เลือกระดับการศึกษา (แสดงในเอกสารเฉพาะระดับที่เลือก):</span>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                            <input type="radio" name="bt2Degree" value="phd" ${isPhd ? 'checked' : ''}
+                                onchange="updateBT2('degreeLevel', 'phd')" class="text-navy-800">
+                            <span>ระดับปริญญาเอก</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                            <input type="radio" name="bt2Degree" value="master" ${!isPhd ? 'checked' : ''}
+                                onchange="updateBT2('degreeLevel', 'master')" class="text-navy-800">
+                            <span>ระดับปริญญาโท</span>
+                        </label>
+                    </div>
+
+                    ${isPhd ? `
+                    <div>
+                        <div class="flex flex-wrap items-center gap-3 mb-2 text-xs">
+                            <span class="font-bold text-navy-900">ระดับปริญญาเอก:</span>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${d.phdPlan === 'plan1' ? 'checked' : ''}
+                                    onchange="updateBT2('phdPlan', this.checked ? 'plan1' : '')">
+                                <span>แผน ก แบบ 1</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${d.phdPlan === 'plan2' ? 'checked' : ''}
+                                    onchange="updateBT2('phdPlan', this.checked ? 'plan2' : '')">
+                                <span>แผน ก แบบ 2</span>
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <span>โครงสร้างหลักสูตร ปีการศึกษา พ.ศ.</span>
+                                <input type="text" value="${escapeHtml(d.phdYear)}" oninput="updateBT2('phdYear', this.value)"
+                                    placeholder="2565" class="w-16 px-2 py-0.5 border border-slate-300 rounded text-center bg-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                                <div class="font-bold text-slate-700 border-b pb-1">เกณฑ์โครงสร้างหลักสูตร (หน่วยกิต)</div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาแกน:</span>
+                                    <input type="number" value="${d.phdCoreReq}" oninput="updateBT2('phdCoreReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาบังคับ:</span>
+                                    <input type="number" value="${d.phdCompReq}" oninput="updateBT2('phdCompReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาเลือก:</span>
+                                    <input type="number" value="${d.phdElecReq}" oninput="updateBT2('phdElecReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิทยานิพนธ์:</span>
+                                    <input type="number" value="${d.phdThesisReq}" oninput="updateBT2('phdThesisReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center pt-1 border-t font-bold text-navy-900">
+                                    <span>รวมไม่น้อยกว่า:</span>
+                                    <span id="phd-req-sum">${phdReqSum} หน่วยกิต</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                                <div class="font-bold text-slate-700 border-b pb-1">ลงทะเบียนเรียนจริง (หน่วยกิต)</div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาแกน:</span>
+                                    <input type="number" value="${d.phdCoreReg}" oninput="updateBT2('phdCoreReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาบังคับ:</span>
+                                    <input type="number" value="${d.phdCompReg}" oninput="updateBT2('phdCompReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาเลือก:</span>
+                                    <input type="number" value="${d.phdElecReg}" oninput="updateBT2('phdElecReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิทยานิพนธ์:</span>
+                                    <input type="number" value="${d.phdThesisReg}" oninput="updateBT2('phdThesisReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center pt-1 border-t font-bold text-emerald-700">
+                                    <span>รวมลงทะเบียนเรียนจริง:</span>
+                                    <span id="phd-reg-sum">${phdRegSum} หน่วยกิต</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    ` : `
+                    <div>
+                        <div class="flex flex-wrap items-center gap-3 mb-2 text-xs">
+                            <span class="font-bold text-navy-900">ระดับปริญญาโท:</span>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${d.masterPlan === 'planA' ? 'checked' : ''}
+                                    onchange="updateBT2('masterPlan', this.checked ? 'planA' : '')">
+                                <span>แผน ก</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${d.masterPlan === 'planB' ? 'checked' : ''}
+                                    onchange="updateBT2('masterPlan', this.checked ? 'planB' : '')">
+                                <span>แผน ข</span>
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <span>โครงสร้างหลักสูตร ปีการศึกษา พ.ศ.</span>
+                                <input type="text" value="${escapeHtml(d.masterYear)}" oninput="updateBT2('masterYear', this.value)"
+                                    placeholder="2565" class="w-16 px-2 py-0.5 border border-slate-300 rounded text-center bg-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                                <div class="font-bold text-slate-700 border-b pb-1">เกณฑ์โครงสร้างหลักสูตร (หน่วยกิต)</div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาแกน:</span>
+                                    <input type="number" value="${d.masterCoreReq}" oninput="updateBT2('masterCoreReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาบังคับ:</span>
+                                    <input type="number" value="${d.masterCompReq}" oninput="updateBT2('masterCompReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิชาเลือก:</span>
+                                    <input type="number" value="${d.masterElecReq}" oninput="updateBT2('masterElecReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>วิทยานิพนธ์/สารนิพนธ์:</span>
+                                    <input type="number" value="${d.masterThesisReq}" oninput="updateBT2('masterThesisReq', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center pt-1 border-t font-bold text-navy-900">
+                                    <span>รวมไม่น้อยกว่า:</span>
+                                    <span id="mas-req-sum">${masReqSum} หน่วยกิต</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                                <div class="font-bold text-slate-700 border-b pb-1">ลงทะเบียนเรียนจริง (หน่วยกิต)</div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาแกน:</span>
+                                    <input type="number" value="${d.masterCoreReg}" oninput="updateBT2('masterCoreReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาบังคับ:</span>
+                                    <input type="number" value="${d.masterCompReg}" oninput="updateBT2('masterCompReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิชาเลือก:</span>
+                                    <input type="number" value="${d.masterElecReg}" oninput="updateBT2('masterElecReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>ลงทะเบียนเรียน วิทยานิพนธ์/สารนิพนธ์:</span>
+                                    <input type="number" value="${d.masterThesisReg}" oninput="updateBT2('masterThesisReg', this.value)" class="w-16 px-2 py-0.5 border rounded text-right">
+                                </div>
+                                <div class="flex justify-between items-center pt-1 border-t font-bold text-emerald-700">
+                                    <span>รวมลงทะเบียนเรียนจริง:</span>
+                                    <span id="mas-reg-sum">${masRegSum} หน่วยกิต</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderBT2GpaBlock() {
+            const gpaVal = parseFloat(appState['BT2'].bt2Details.gpa);
+            const isLow = !isNaN(gpaVal) && gpaVal < 3.00;
+            return `
+                <div class="mt-2.5 flex flex-wrap items-center gap-3 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+                    <label class="text-xs font-bold text-navy-900">กรอก G.P.A. ตลอดหลักสูตร:</label>
+                    <input type="number" step="0.01" min="0" max="4" value="${escapeHtml(appState['BT2'].bt2Details.gpa)}"
+                        oninput="updateBT2('gpa', this.value)"
+                        placeholder="เช่น 3.75"
+                        class="w-24 px-2.5 py-1 rounded border ${isLow ? 'border-rose-500 bg-rose-50 text-rose-700 font-bold' : 'border-slate-300 bg-white'} text-xs text-center">
+                    ${isLow ? '<span class="text-xs font-bold text-rose-600"><i class="fa-solid fa-triangle-exclamation"></i> ต่ำกว่าเกณฑ์ 3.00!</span>' : ''}
+                    ${(!isNaN(gpaVal) && gpaVal >= 3.00) ? '<span class="text-xs font-semibold text-emerald-600"><i class="fa-solid fa-circle-check"></i> ผ่านเกณฑ์ (≥ 3.00)</span>' : ''}
+                </div>
+            `;
+        }
+
+        // ============================================================================
+        // 4. STATE MUTATION HANDLERS & VALIDATION
+        // ============================================================================
+        function updateField(field, value) {
+            appState[activeFormKey][field] = value;
+            if (field === 'studentType') {
+                const schInput = document.getElementById('scholarshipName');
+                schInput.disabled = (value !== 'scholarship');
+            }
+            updateSummarySidebar();
+            saveToLocalStorage(false);
+        }
+
+        function handleDecisionCheckbox(field, checked) {
+            const st = appState[activeFormKey];
+            st[field] = checked;
+
+            if (field === 'opt1CheckNotify' && checked) {
+                // When user checks "เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป", uncheck approve in Box 1 and show Box 2
+                st.opt1CheckApprove = false;
+                st.opt2CheckApprove = true;
+            } else if (field === 'opt1CheckApprove' && checked) {
+                // When user checks "เห็นสมควรอนุมัติดำเนินการ", uncheck notify so it stays 1 box
+                st.opt1CheckNotify = false;
+            }
+
+            renderAll();
+            saveToLocalStorage(false);
+        }
+
+        function setItemStatus(itemId, status) {
+            const current = appState[activeFormKey].checklist[itemId].status;
+            appState[activeFormKey].checklist[itemId].status = (current === status) ? '' : status;
+            renderChecklist();
+            updateSummarySidebar();
+            saveToLocalStorage(false);
+        }
+
+        function setItemNote(itemId, note) {
+            appState[activeFormKey].checklist[itemId].note = note;
+            saveToLocalStorage(false);
+        }
+
+        function checkAllValid() {
+            const cfg = FORMS_CONFIG[activeFormKey];
+            cfg.items.forEach(item => {
+                if (!item.isGroup) {
+                    appState[activeFormKey].checklist[item.id].status = 'valid';
+                }
+            });
+            renderChecklist();
+            updateSummarySidebar();
+            saveToLocalStorage(false);
+            showToast('ติ๊ก "ถูกต้อง" ครบทุกรายการย่อยเรียบร้อยแล้ว', 'success');
+        }
+
+        function updateBT2(key, value) {
+            appState['BT2'].bt2Details[key] = value;
+            if (key === 'degreeLevel' || key === 'gpa') {
+                renderChecklist();
+            } else {
+                const d = appState['BT2'].bt2Details;
+                const elPhdReq = document.getElementById('phd-req-sum');
+                const elPhdReg = document.getElementById('phd-reg-sum');
+                const elMasReq = document.getElementById('mas-req-sum');
+                const elMasReg = document.getElementById('mas-reg-sum');
+                if (elPhdReq) elPhdReq.textContent = `${calcSum([d.phdCoreReq, d.phdCompReq, d.phdElecReq, d.phdThesisReq])} หน่วยกิต`;
+                if (elPhdReg) elPhdReg.textContent = `${calcSum([d.phdCoreReg, d.phdCompReg, d.phdElecReg, d.phdThesisReg])} หน่วยกิต`;
+                if (elMasReq) elMasReq.textContent = `${calcSum([d.masterCoreReq, d.masterCompReq, d.masterElecReq, d.masterThesisReq])} หน่วยกิต`;
+                if (elMasReg) elMasReg.textContent = `${calcSum([d.masterCoreReg, d.masterCompReg, d.masterElecReg, d.masterThesisReg])} หน่วยกิต`;
+            }
+            updateSummarySidebar();
+            saveToLocalStorage(false);
+        }
+
+        function calcSum(arr) {
+            return arr.reduce((acc, v) => {
+                const num = parseFloat(v);
+                return acc + (isNaN(num) ? 0 : num);
+            }, 0);
+        }
+
+        function updateSummarySidebar() {
+            const cfg = FORMS_CONFIG[activeFormKey];
+            const state = appState[activeFormKey];
+
+            const checkableItems = cfg.items.filter(i => !i.isGroup);
+            const total = checkableItems.length;
+            let validCount = 0;
+            let invalidCount = 0;
+            let checkedCount = 0;
+
+            checkableItems.forEach(item => {
+                const st = state.checklist[item.id]?.status;
+                if (st === 'valid') {
+                    validCount++;
+                    checkedCount++;
+                } else if (st === 'invalid') {
+                    invalidCount++;
+                    checkedCount++;
+                } else if (st === 'na') {
+                    checkedCount++;
+                }
+            });
+
+            const pendingCount = total - checkedCount;
+            const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+
+            document.getElementById('progress-text').textContent = `${checkedCount} / ${total} รายการ (${pct}%)`;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('count-valid').textContent = validCount;
+            document.getElementById('count-invalid').textContent = invalidCount;
+            document.getElementById('count-pending').textContent = pendingCount;
+
+            const badge = document.getElementById('status-badge');
+            const alerts = [];
+
+            if (!state.studentName.trim() || !state.studentId.trim()) {
+                alerts.push({ type: 'warn', text: 'ยังไม่ได้กรอกชื่อ-นามสกุล หรือรหัสนักศึกษา' });
+            }
+            if (invalidCount > 0) {
+                alerts.push({ type: 'error', text: `พบรายการที่ไม่ถูกต้องจำนวน ${invalidCount} รายการ กรุณาระบุหมายเหตุ` });
+            }
+            if (activeFormKey === 'BT2') {
+                const gpa = parseFloat(state.bt2Details.gpa);
+                if (!isNaN(gpa) && gpa < 3.00) {
+                    alerts.push({ type: 'error', text: `G.P.A. (${gpa.toFixed(2)}) ต่ำกว่าเกณฑ์ขั้นต่ำ 3.00` });
+                }
+            }
+            const hasDecisionChecked = state.opt1CheckApprove || state.opt1CheckNotify || (state.opt1CheckNotify && state.opt2CheckApprove);
+            if (!hasDecisionChecked) {
+                alerts.push({ type: 'info', text: 'ยังไม่ได้ติ๊กเลือกผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน' });
+            }
+
+            if (invalidCount > 0) {
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+                badge.textContent = 'พบข้อแก้ไข';
+            } else if (pendingCount === 0 && state.studentName.trim() && state.studentId.trim() && hasDecisionChecked) {
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+                badge.textContent = 'ตรวจสอบครบถ้วน';
+            } else {
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+                badge.textContent = 'กำลังตรวจสอบ';
+            }
+
+            const alertContainer = document.getElementById('validation-alerts');
+            if (alerts.length === 0) {
+                alertContainer.innerHTML = `
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 font-medium">
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        <span>เอกสารครบถ้วนสมบูรณ์ พร้อมออกเอกสารราชการ</span>
+                    </div>
+                `;
+            } else {
+                alertContainer.innerHTML = alerts.map(a => {
+                    const styles = a.type === 'error'
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : a.type === 'warn'
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-sky-50 border-sky-200 text-sky-800';
+                    const icon = a.type === 'error' ? 'fa-circle-xmark text-rose-600' : 'fa-circle-exclamation text-amber-600';
+                    return `
+                        <div class="p-2.5 rounded-xl border ${styles} flex items-start gap-2">
+                            <i class="fa-solid ${icon} mt-0.5 shrink-0"></i>
+                            <span>${a.text}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ============================================================================
+        // 5. SAMPLE DATA & CLEAR FORM
+        // ============================================================================
+        function loadSampleData() {
+            const st = createDefaultFormState(activeFormKey);
+            st.studentName = 'นางสาวพิมพ์ชนก รัตนโกสินทร์';
+            st.studentId = '6638004589';
+            st.studentType = 'scholarship';
+            st.scholarshipName = 'ทุนพัฒนาศักยภาพทางวิชาการ บัณฑิตวิทยาลัย';
+
+            FORMS_CONFIG[activeFormKey].items.forEach(item => {
+                if (!item.isGroup) {
+                    st.checklist[item.id] = { status: 'valid', note: 'ตรวจสอบเอกสารแนบครบถ้วน' };
+                }
+            });
+
+            st.opt1CheckApprove = true;
+            st.opt1CheckNotify = false;
+            st.opt1Officer = 'นางสาวสุภาพร ใจซื่อ';
+            st.opt1OfficerDate = '30 พ.ย. 69';
+            st.opt1Reviewer = 'นายเกรียงไกร มั่นคง';
+            st.opt1ReviewerDate = '1 ธ.ค. 69';
+
+            if (activeFormKey === 'BT2') {
+                st.bt2Details = {
+                    degreeLevel: 'phd',
+                    phdPlan: 'plan2',
+                    phdYear: '2565',
+                    phdCoreReq: '6', phdCoreReg: '6',
+                    phdCompReq: '6', phdCompReg: '6',
+                    phdElecReq: '0', phdElecReg: '0',
+                    phdThesisReq: '36', phdThesisReg: '36',
+                    masterPlan: 'planB', masterYear: '2565',
+                    masterCoreReq: '0', masterCoreReg: '0',
+                    masterCompReq: '18', masterCompReg: '18',
+                    masterElecReq: '6', masterElecReg: '6',
+                    masterThesisReq: '12', masterThesisReg: '12',
+                    gpa: '3.85'
+                };
+            }
+
+            appState[activeFormKey] = st;
+            renderAll();
+            saveToLocalStorage(false);
+            showToast('โหลดข้อมูลตัวอย่างสำหรับ ' + FORMS_CONFIG[activeFormKey].code + ' เรียบร้อยแล้ว', 'success');
+        }
+
+        function requestClearForm() {
+            document.getElementById('clear-modal-form-name').textContent = FORMS_CONFIG[activeFormKey].code;
+            const modal = document.getElementById('clear-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClearModal() {
+            const modal = document.getElementById('clear-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmClearForm() {
+            appState[activeFormKey] = createDefaultFormState(activeFormKey);
+            renderAll();
+            saveToLocalStorage(false);
+            closeClearModal();
+            showToast('ล้างข้อมูลแบบฟอร์มเรียบร้อยแล้ว', 'info');
+        }
+
+        // ============================================================================
+        // 6. OFFICIAL A4 DOCUMENT GENERATOR (1 PAGE FIT & CLEAN LAYOUT)
+        // ============================================================================
+        function generateDocumentHTML() {
+            const cfg = FORMS_CONFIG[activeFormKey];
+            const st = appState[activeFormKey];
+
+            const chk = (cond) => cond ? '☑' : '☐';
+            const dot = (val, minW = '85px') => {
+                const display = val && String(val).trim() !== '' ? escapeHtml(String(val)) : '&nbsp;';
+                return `<span style="display:inline-block; border-bottom:1px dotted #000; min-width:${minW}; padding:0 3px; text-align:center;">${display}</span>`;
+            };
+
+            const tableRows = cfg.items.map(item => {
+                const itemData = st.checklist[item.id] || { status: '', note: '' };
+                const isValid = itemData.status === 'valid' ? '✓' : '';
+                const isInvalid = itemData.status === 'invalid' ? '✓' : '';
+                const noteText = escapeHtml(itemData.note || '');
+
+                let extraContent = '';
+                if (item.hasCreditBlock) {
+                    const d = st.bt2Details;
+                    const isPhd = d.degreeLevel === 'phd';
+                    const phdReqSum = calcSum([d.phdCoreReq, d.phdCompReq, d.phdElecReq, d.phdThesisReq]) || '';
+                    const phdRegSum = calcSum([d.phdCoreReg, d.phdCompReg, d.phdElecReg, d.phdThesisReg]) || '';
+                    const masReqSum = calcSum([d.masterCoreReq, d.masterCompReq, d.masterElecReq, d.masterThesisReq]) || '';
+                    const masRegSum = calcSum([d.masterCoreReg, d.masterCompReg, d.masterElecReg, d.masterThesisReg]) || '';
+
+                    if (isPhd) {
+                        extraContent = `
+                            <div style="margin-top:3px; font-size:11.5px; line-height:1.45;">
+                                <div style="padding-left:14px;">
+                                    <strong>ระดับปริญญาเอก</strong> &nbsp;&nbsp;
+                                    [ ${d.phdPlan === 'plan1' ? '✓' : '&nbsp;&nbsp;'} ] <span style="text-decoration:underline;">แผน ก แบบ 1</span> &nbsp;&nbsp;&nbsp;
+                                    [ ${d.phdPlan === 'plan2' ? '✓' : '&nbsp;&nbsp;'} ] <span style="text-decoration:underline;">แผน ก แบบ 2</span>
+                                </div>
+                                <div style="padding-left:4px;">โครงสร้างหลักสูตร ปีการศึกษา พ.ศ. ${dot(d.phdYear, '55px')}</div>
+                                <table style="width:100%; border-collapse:collapse; border:none; margin-top:2px; font-size:11.5px;">
+                                    <tr>
+                                        <td style="border:none; padding:1px 16px 1px 14px; width:45%; white-space:nowrap;">วิชาแกน ${dot(d.phdCoreReq, '32px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; width:55%; white-space:nowrap;">ลงทะเบียนเรียน วิชาแกน ${dot(d.phdCoreReg, '32px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 16px 1px 14px; white-space:nowrap;">วิชาบังคับ ${dot(d.phdCompReq, '32px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิชาบังคับ ${dot(d.phdCompReg, '32px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 16px 1px 14px; white-space:nowrap;">วิชาเลือก ${dot(d.phdElecReq, '32px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิชาเลือก ${dot(d.phdElecReg, '32px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 16px 1px 14px; white-space:nowrap;">วิทยานิพนธ์ ${dot(d.phdThesisReq, '32px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิทยานิพนธ์ ${dot(d.phdThesisReg, '32px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:2px 16px 1px 4px; font-weight:bold; white-space:nowrap;">รวมไม่น้อยกว่า ${dot(phdReqSum, '32px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:2px 0 1px 0; font-weight:bold; white-space:nowrap;">รวมลงทะเบียนเรียนจริง ${dot(phdRegSum, '32px')} หน่วยกิต</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        `;
+                    } else {
+                        extraContent = `
+                            <div style="margin-top:3px; font-size:11px; line-height:1.45;">
+                                <div style="padding-left:14px;">
+                                    <strong>ระดับปริญญาโท</strong> &nbsp;&nbsp;&nbsp;&nbsp;
+                                    [ ${d.masterPlan === 'planA' ? '✓' : '&nbsp;&nbsp;'} ] <span style="text-decoration:underline;">แผน ก</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                                    [ ${d.masterPlan === 'planB' ? '✓' : '&nbsp;&nbsp;'} ] <span style="text-decoration:underline;">แผน ข</span>
+                                </div>
+                                <div style="padding-left:4px;">โครงสร้างหลักสูตร ปีการศึกษา พ.ศ. ${dot(d.masterYear, '55px')}</div>
+                                <table style="width:100%; border-collapse:collapse; border:none; margin-top:2px; font-size:11px;">
+                                    <tr>
+                                        <td style="border:none; padding:1px 14px 1px 10px; width:45%; white-space:nowrap;">วิชาแกน ${dot(d.masterCoreReq, '26px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; width:55%; white-space:nowrap;">ลงทะเบียนเรียน วิชาแกน ${dot(d.masterCoreReg, '26px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 14px 1px 10px; white-space:nowrap;">วิชาบังคับ ${dot(d.masterCompReq, '26px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิชาบังคับ ${dot(d.masterCompReg, '26px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 14px 1px 10px; white-space:nowrap;">วิชาเลือก ${dot(d.masterElecReq, '26px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิชาเลือก ${dot(d.masterElecReg, '26px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:1px 14px 1px 10px; white-space:nowrap;">วิทยานิพนธ์/สารนิพนธ์ ${dot(d.masterThesisReq, '22px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:1px 0; white-space:nowrap;">ลงทะเบียนเรียน วิทยานิพนธ์/สารนิพนธ์ ${dot(d.masterThesisReg, '22px')} หน่วยกิต</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border:none; padding:2px 14px 1px 4px; font-weight:bold; white-space:nowrap;">รวมไม่น้อยกว่า ${dot(masReqSum, '26px')} หน่วยกิต</td>
+                                        <td style="border:none; padding:2px 0 1px 0; font-weight:bold; white-space:nowrap;">รวมลงทะเบียนเรียนจริง ${dot(masRegSum, '26px')} หน่วยกิต</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        `;
+                    }
+                }
+
+                if (item.hasGpaInput && st.bt2Details.gpa) {
+                    extraContent += `<span style="margin-left:8px; font-size:12px;">(G.P.A. ที่ได้: <strong>${escapeHtml(st.bt2Details.gpa)}</strong>)</span>`;
+                }
+
+                return `
+                    <tr>
+                        <td style="border:1px solid #000; padding:3px 6px; ${item.indent ? 'padding-left:18px;' : 'font-weight:' + (item.isGroup ? 'bold' : 'normal') + ';'}">
+                            ${escapeHtml(item.text)}
+                            ${extraContent}
+                        </td>
+                        <td style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; width:64px; font-size:14px;">${isValid}</td>
+                        <td style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; width:74px; font-size:14px;">${isInvalid}</td>
+                        <td style="border:1px solid #000; padding:3px 5px; width:125px; font-size:11.5px;">${noteText}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const isNotifyMode = !!st.opt1CheckNotify;
+            const opt1Approve = !!st.opt1CheckApprove;
+            const opt1Notify = !!st.opt1CheckNotify;
+            const opt2Approve = isNotifyMode && !!st.opt2CheckApprove;
+
+            const fmtDate1Off = normalizeThaiDateShort(st.opt1OfficerDate);
+            const fmtDate1Rev = normalizeThaiDateShort(st.opt1ReviewerDate);
+            const fmtDate2Off = normalizeThaiDateShort(st.opt2OfficerDate);
+            const fmtDate2Rev = normalizeThaiDateShort(st.opt2ReviewerDate);
+
+            const officerSectionHTML = isNotifyMode ? `
+                <div style="margin-top:8px;">
+                    <div style="font-weight:bold; margin-bottom:3px; font-size:12.5px;">ผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน</div>
+                    <table style="width:100%; border-collapse:collapse; border:1px solid #000; font-size:12px;">
+                        <tr>
+                            <td style="width:50%; border:1px solid #000; padding:5px 8px; vertical-align:top;">
+                                <div>${chk(opt1Approve)} เห็นสมควรอนุมัติดำเนินการ</div>
+                                <div>${chk(opt1Notify)} เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป</div>
+                                <div style="margin-top:7px;">ผู้รับผิดชอบงานตรวจสอบ ${dot(st.opt1Officer, '130px')}</div>
+                                <div style="margin-top:3px;">เมื่อวันที่ ${dot(fmtDate1Off, '140px')}</div>
+                                <div style="margin-top:7px;">หัวหน้างานผู้ตรวจทาน ${dot(st.opt1Reviewer, '135px')}</div>
+                                <div style="margin-top:3px;">เมื่อวันที่ ${dot(fmtDate1Rev, '140px')}</div>
+                            </td>
+                            <td style="width:50%; border:1px solid #000; padding:5px 8px; vertical-align:top;">
+                                <div>${chk(opt2Approve)} เห็นสมควรอนุมัติดำเนินการ</div>
+                                <div style="padding-left:16px;">เนื่องจากหลักสูตรดำเนินการเรียบร้อยแล้ว</div>
+                                <div style="margin-top:7px;">ผู้รับผิดชอบงานตรวจสอบ ${dot(st.opt2Officer, '130px')}</div>
+                                <div style="margin-top:3px;">เมื่อวันที่ ${dot(fmtDate2Off, '140px')}</div>
+                                <div style="margin-top:7px;">หัวหน้างานผู้ตรวจทาน ${dot(st.opt2Reviewer, '135px')}</div>
+                                <div style="margin-top:3px;">เมื่อวันที่ ${dot(fmtDate2Rev, '140px')}</div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            ` : `
+                <div style="margin-top:8px;">
+                    <div style="font-weight:bold; margin-bottom:3px; font-size:12.5px;">ผลการตรวจสอบจากเจ้าหน้าที่ผู้รับผิดชอบงาน</div>
+                    <table style="width:100%; border-collapse:collapse; border:1px solid #000; font-size:12px;">
+                        <tr>
+                            <td style="width:100%; border:1px solid #000; padding:6px 10px; vertical-align:top;">
+                                <div>${chk(opt1Approve)} เห็นสมควรอนุมัติดำเนินการ</div>
+                                <div>${chk(opt1Notify)} เห็นสมควรแจ้งหลักสูตรดำเนินการต่อไป</div>
+                                <div style="margin-top:7px;">ผู้รับผิดชอบงานตรวจสอบ ${dot(st.opt1Officer, '180px')} &nbsp;&nbsp;&nbsp; เมื่อวันที่ ${dot(fmtDate1Off, '130px')}</div>
+                                <div style="margin-top:6px;">หัวหน้างานผู้ตรวจทาน ${dot(st.opt1Reviewer, '185px')} &nbsp;&nbsp;&nbsp; เมื่อวันที่ ${dot(fmtDate1Rev, '130px')}</div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            return `
+                <div style="font-family:'Sarabun', sans-serif; color:#000;">
+                    <div style="text-align:center; font-weight:bold; font-size:14px; margin-bottom:6px;">
+                        ${escapeHtml(cfg.headerSubtitle)}
+                    </div>
+
+                    <div style="margin-bottom:6px; line-height:1.5; font-size:12.5px;">
+                        <div>
+                            ชื่อ - นามสกุล ${dot(st.studentName, '230px')} &nbsp;&nbsp; รหัสประจำตัว ${dot(st.studentId, '145px')}
+                        </div>
+                        <div style="margin-top:2px;">
+                            ${chk(st.studentType === 'regular')} นักศึกษาทั่วไป &nbsp;&nbsp;&nbsp;&nbsp;
+                            ${chk(st.studentType === 'scholarship')} นักศึกษาทุน ${dot(st.studentType === 'scholarship' ? st.scholarshipName : '', '250px')}
+                        </div>
+                    </div>
+
+                    <div style="font-weight:bold; font-size:13px; margin-bottom:4px;">
+                        ${escapeHtml(cfg.title)}
+                    </div>
+
+                    <table class="doc-table" style="width:100%; border-collapse:collapse; font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th style="border:1px solid #000; padding:4px; background:#f3f4f6; text-align:center;">ลำดับการตรวจสอบ</th>
+                                <th style="border:1px solid #000; padding:4px; background:#f3f4f6; text-align:center; width:64px; white-space:nowrap;">ถูกต้อง</th>
+                                <th style="border:1px solid #000; padding:4px; background:#f3f4f6; text-align:center; width:74px; white-space:nowrap;">ไม่ถูกต้อง</th>
+                                <th style="border:1px solid #000; padding:4px; background:#f3f4f6; text-align:center; width:125px;">หมายเหตุ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRows}
+                        </tbody>
+                    </table>
+
+                    ${officerSectionHTML}
+                </div>
+            `;
+        }
+
+        function openPreviewModal() {
+            const docHtml = generateDocumentHTML();
+            document.getElementById('a4-document-content').innerHTML = docHtml;
+            const modal = document.getElementById('print-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('block');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closePreviewModal() {
+            const modal = document.getElementById('print-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('block');
+            document.body.style.overflow = '';
+        }
+
+        // ============================================================================
+        // 7. UTILITIES (Custom Thai Calendar Picker, Toast & HTML Escaping)
+        // ============================================================================
+        const THAI_MONTHS_SHORT = [
+            'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+            'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+        ];
+        const THAI_MONTHS_FULL = [
+            'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+        ];
+        THAI_MONTHS_FULL[5] = 'มิถุนายน';
+
+        let activeDateFieldId = null;
+        let calViewYear = new Date().getFullYear();
+        let calViewMonth = new Date().getMonth();
+
+        function toggleThaiCalendar(event, fieldId) {
+            event.stopPropagation();
+            const popover = document.getElementById('thai-calendar-popover');
+            if (activeDateFieldId === fieldId && !popover.classList.contains('hidden')) {
+                closeThaiCalendar();
+                return;
+            }
+            activeDateFieldId = fieldId;
+
+            const currentVal = (document.getElementById(fieldId)?.value || '').trim();
+            const parsed = parseThaiDateString(currentVal);
+            const refDate = parsed || new Date();
+            calViewYear = refDate.getFullYear();
+            calViewMonth = refDate.getMonth();
+
+            renderThaiCalendar();
+            popover.classList.remove('hidden');
+
+            const btnRect = event.currentTarget.getBoundingClientRect();
+            const popW = 288;
+            const popH = 310;
+            let left = btnRect.right - popW;
+            if (left < 12) left = 12;
+            if (left + popW > window.innerWidth - 12) left = window.innerWidth - popW - 12;
+
+            let top = btnRect.bottom + 6;
+            if (top + popH > window.innerHeight - 12) {
+                top = Math.max(12, btnRect.top - popH - 6);
+            }
+
+            popover.style.left = `${left}px`;
+            popover.style.top = `${top}px`;
+        }
+
+        function closeThaiCalendar() {
+            const popover = document.getElementById('thai-calendar-popover');
+            if (popover) popover.classList.add('hidden');
+            activeDateFieldId = null;
+        }
+
+        function changeCalMonth(delta) {
+            calViewMonth += delta;
+            if (calViewMonth < 0) {
+                calViewMonth = 11;
+                calViewYear -= 1;
+            } else if (calViewMonth > 11) {
+                calViewMonth = 0;
+                calViewYear += 1;
+            }
+            renderThaiCalendar();
+        }
+
+        function parseThaiDateString(str) {
+            if (!str) return null;
+            const clean = str.trim();
+
+            // Support DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY (e.g., 10/10/2569 or 10/10/69)
+            const slashMatch = clean.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);
+            if (slashMatch) {
+                const d = parseInt(slashMatch[1], 10);
+                const mIdx = parseInt(slashMatch[2], 10) - 1;
+                let y = parseInt(slashMatch[3], 10);
+                if (mIdx >= 0 && mIdx <= 11 && d >= 1 && d <= 31) {
+                    if (y < 100) y += 2500; // Assume Buddhist Era 2-digit (e.g. 69 -> 2569)
+                    const adYear = y > 2400 ? y - 543 : y;
+                    return new Date(adYear, mIdx, d);
+                }
+            }
+
+            // Support "10 ต.ค. 69" or "10 ต.ค. 2569"
+            const parts = clean.split(/\s+/);
+            if (parts.length !== 3) return null;
+            const d = parseInt(parts[0], 10);
+            const mIdx = THAI_MONTHS_SHORT.indexOf(parts[1]);
+            let yBE = parseInt(parts[2], 10);
+            if (isNaN(d) || mIdx === -1 || isNaN(yBE)) return null;
+            if (yBE < 100) yBE += 2500;
+            const adYear = yBE > 2400 ? yBE - 543 : yBE;
+            return new Date(adYear, mIdx, d);
+        }
+
+        function formatThaiDateShort(adYear, monthIdx, day) {
+            const beShort = String(adYear + 543).slice(-2);
+            return `${day} ${THAI_MONTHS_SHORT[monthIdx]} ${beShort}`;
+        }
+
+        function normalizeThaiDateShort(str) {
+            if (!str || !str.trim()) return '';
+            const parsed = parseThaiDateString(str);
+            if (!parsed || isNaN(parsed.getTime())) return str.trim();
+            return formatThaiDateShort(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+        }
+
+        function formatDateInput(fieldId) {
+            const input = document.getElementById(fieldId);
+            if (!input) return;
+            const formatted = normalizeThaiDateShort(input.value);
+            if (formatted !== input.value) {
+                input.value = formatted;
+                updateField(fieldId, formatted);
+            }
+        }
+
+        function renderThaiCalendar() {
+            const titleEl = document.getElementById('cal-month-year');
+            const gridEl = document.getElementById('cal-days-grid');
+            if (!titleEl || !gridEl) return;
+
+            titleEl.textContent = `${THAI_MONTHS_FULL[calViewMonth]} ${calViewYear + 543}`;
+
+            const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+            const today = new Date();
+            const selectedDate = activeDateFieldId
+                ? parseThaiDateString((document.getElementById(activeDateFieldId)?.value || '').trim())
+                : null;
+
+            let html = '';
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="h-8"></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const isToday = (today.getFullYear() === calViewYear && today.getMonth() === calViewMonth && today.getDate() === d);
+                const isSelected = (selectedDate && selectedDate.getFullYear() === calViewYear && selectedDate.getMonth() === calViewMonth && selectedDate.getDate() === d);
+
+                let btnClass = 'h-8 w-8 mx-auto rounded-lg flex items-center justify-center transition font-medium ';
+                if (isSelected) {
+                    btnClass += 'bg-navy-900 text-white font-bold shadow-sm';
+                } else if (isToday) {
+                    btnClass += 'bg-gold-100 text-navy-950 font-bold border border-gold-400';
+                } else {
+                    btnClass += 'hover:bg-navy-50 text-slate-700';
+                }
+
+                html += `<button type="button" onclick="pickCalDay(${d})" class="${btnClass}">${d}</button>`;
+            }
+
+            gridEl.innerHTML = html;
+        }
+
+        function pickCalDay(day) {
+            if (!activeDateFieldId) return;
+            const formatted = formatThaiDateShort(calViewYear, calViewMonth, day);
+            const textInput = document.getElementById(activeDateFieldId);
+            if (textInput) textInput.value = formatted;
+            updateField(activeDateFieldId, formatted);
+            closeThaiCalendar();
+        }
+
+        function selectCalToday() {
+            const now = new Date();
+            calViewYear = now.getFullYear();
+            calViewMonth = now.getMonth();
+            pickCalDay(now.getDate());
+        }
+
+        function clearCalDate() {
+            if (!activeDateFieldId) return;
+            const textInput = document.getElementById(activeDateFieldId);
+            if (textInput) textInput.value = '';
+            updateField(activeDateFieldId, '');
+            closeThaiCalendar();
+        }
+
+        document.addEventListener('click', function() {
+            closeThaiCalendar();
+        });
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-navy-900 text-white border-gold-500'
+                : type === 'error'
+                ? 'bg-rose-800 text-white border-rose-400'
+                : 'bg-slate-800 text-white border-slate-500';
+            const icon = type === 'success' ? 'fa-circle-check text-gold-400' : 'fa-circle-info text-sky-300';
+
+            toast.className = `px-4 py-3 rounded-xl shadow-xl border-l-4 ${colors} text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Initialize on Window Load
+        window.onload = function() {
+            initState();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
