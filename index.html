@@ -194,10 +194,6 @@
 
                 <!-- Action Toolbar -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="saveToLocalStorage(true)" class="px-3 py-2 rounded-lg bg-navy-700 hover:bg-navy-600 text-white text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-navy-600 shadow-sm" title="บันทึกข้อมูลลงเบราว์เซอร์">
-                        <i class="fa-solid fa-floppy-disk text-gold-400"></i>
-                        <span>บันทึกข้อมูล</span>
-                    </button>
                     <button onclick="loadSampleData()" class="px-3 py-2 rounded-lg bg-navy-700 hover:bg-navy-600 text-white text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-navy-600 shadow-sm" title="โหลดข้อมูลตัวอย่างเพื่อทดสอบ">
                         <i class="fa-solid fa-wand-magic-sparkles text-sky-300"></i>
                         <span>โหลดตัวอย่าง</span>
@@ -580,7 +576,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+                    <button onclick="printWithCustomFilename()" class="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
                         <i class="fa-solid fa-print"></i>
                         <span>พิมพ์ / บันทึก PDF</span>
                     </button>
@@ -1612,6 +1608,19 @@
             modal.classList.add('hidden');
             modal.classList.remove('block');
             document.body.style.overflow = '';
+        }
+
+        function printWithCustomFilename() {
+            const originalTitle = document.title;
+            const formThaiCode = FORMS_CONFIG[activeFormKey].code.split('/')[0].trim();
+            const studentId = (appState[activeFormKey].studentId || '').trim();
+            const customTitle = studentId ? `${formThaiCode} (${studentId})` : formThaiCode;
+
+            document.title = customTitle;
+            window.print();
+            setTimeout(() => {
+                document.title = originalTitle;
+            }, 500);
         }
 
         // ============================================================================
