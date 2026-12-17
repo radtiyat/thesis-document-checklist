@@ -794,7 +794,7 @@
                 title: 'ลำดับการตรวจสอบการอนุมัติแต่งตั้งคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์ (บฑ.2/GR.2)',
                 items: [
                     { id: '1', text: '1. ศึกษารายวิชาและได้รับการประเมินผลการศึกษาครบถ้วนตามโครงสร้างหลักสูตรฯ', isGroup: false, hasCreditBlock: true },
-                    { id: '2', text: '2. คะแนนเฉลี่ยตลอดหลักสูตร (G.P.A.) ไม่น้อยกว่า 3.00', isGroup: false, hasGpaInput: true },
+                    { id: '2', text: '2. คะแนนเฉลี่ยตลอดหลักสูตร (G.P.A.) ไม่น้อยกว่า 3.00', isGroup: false },
                     { id: '3', text: '3. มีผลสอบ “ผ่าน” ความรู้ภาษาอังกฤษตามเกณฑ์มาตรฐานความรู้ภาษาอังกฤษ', isGroup: false },
                     { id: '4', text: '4. ระยะเวลาการทำวิจัย วิทยานิพนธ์ไม่น้อยกว่า 90 วัน / สารนิพนธ์ ไม่น้อยกว่า 45 วัน', isGroup: false },
                     { id: '5', text: '5. Thesis/Thematic paper draft file', isGroup: false },
@@ -1339,7 +1339,6 @@
                         </div>
 
                         ${item.hasCreditBlock ? renderBT2CreditsBlock() : ''}
-                        ${item.hasGpaInput ? renderBT2GpaBlock() : ''}
 
                         <div class="mt-2.5 flex items-center gap-2">
                             <span class="text-xs font-semibold text-slate-400 shrink-0">หมายเหตุ:</span>
@@ -1524,22 +1523,6 @@
             `;
         }
 
-        function renderBT2GpaBlock() {
-            const gpaVal = parseFloat(appState['BT2'].bt2Details.gpa);
-            const isLow = !isNaN(gpaVal) && gpaVal < 3.00;
-            return `
-                <div class="mt-2.5 flex flex-wrap items-center gap-3 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
-                    <label class="text-xs font-bold text-navy-900">กรอก G.P.A. ตลอดหลักสูตร:</label>
-                    <input type="number" step="0.01" min="0" max="4" value="${escapeHtml(appState['BT2'].bt2Details.gpa)}"
-                        oninput="updateBT2('gpa', this.value)"
-                        placeholder="เช่น 3.75"
-                        class="w-24 px-2.5 py-1 rounded border ${isLow ? 'border-rose-500 bg-rose-50 text-rose-700 font-bold' : 'border-slate-300 bg-white'} text-xs text-center">
-                    ${isLow ? '<span class="text-xs font-bold text-rose-600"><i class="fa-solid fa-triangle-exclamation"></i> ต่ำกว่าเกณฑ์ 3.00!</span>' : ''}
-                    ${(!isNaN(gpaVal) && gpaVal >= 3.00) ? '<span class="text-xs font-semibold text-emerald-600"><i class="fa-solid fa-circle-check"></i> ผ่านเกณฑ์ (≥ 3.00)</span>' : ''}
-                </div>
-            `;
-        }
-
         // ============================================================================
         // 4. STATE MUTATION HANDLERS & VALIDATION
         // ============================================================================
@@ -1596,7 +1579,7 @@
 
         function updateBT2(key, value) {
             appState['BT2'].bt2Details[key] = value;
-            if (key === 'degreeLevel' || key === 'gpa') {
+            if (key === 'degreeLevel') {
                 renderChecklist();
             } else {
                 const d = appState['BT2'].bt2Details;
@@ -1662,12 +1645,6 @@
             }
             if (invalidCount > 0) {
                 alerts.push({ type: 'error', text: `พบรายการที่ไม่ถูกต้องจำนวน ${invalidCount} รายการ กรุณาระบุหมายเหตุ` });
-            }
-            if (activeFormKey === 'BT2') {
-                const gpa = parseFloat(state.bt2Details.gpa);
-                if (!isNaN(gpa) && gpa < 3.00) {
-                    alerts.push({ type: 'error', text: `G.P.A. (${gpa.toFixed(2)}) ต่ำกว่าเกณฑ์ขั้นต่ำ 3.00` });
-                }
             }
             const hasDecisionChecked = state.opt1CheckApprove || state.opt1CheckNotify || (state.opt1CheckNotify && state.opt2CheckApprove);
             if (!hasDecisionChecked) {
@@ -1750,8 +1727,7 @@
                     masterCoreReq: '0', masterCoreReg: '0',
                     masterCompReq: '18', masterCompReg: '18',
                     masterElecReq: '6', masterElecReg: '6',
-                    masterThesisReq: '12', masterThesisReg: '12',
-                    gpa: '3.85'
+                    masterThesisReq: '12', masterThesisReg: '12'
                 };
             }
 
@@ -2145,10 +2121,6 @@
                             </div>
                         `;
                     }
-                }
-
-                if (item.hasGpaInput && st.bt2Details.gpa) {
-                    extraContent += `<span style="margin-left:8px; font-size:12px;">(G.P.A. ที่ได้: <strong>${escapeHtml(st.bt2Details.gpa)}</strong>)</span>`;
                 }
 
                 return `
