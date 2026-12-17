@@ -1755,33 +1755,110 @@
         // 5.5. ATTACHMENT MANAGEMENT (PDF & IMAGES)
         // ============================================================================
         function getFormAttachments(formKey) {
-            if (!attachmentsByForm[formKey]) {
-                attachmentsByForm[formKey] = [];
-            }
+            if (!attachmentsByForm[formKey]) attachmentsByForm[formKey] = [];
             return attachmentsByForm[formKey];
         }
 
-        function handleAttachmentUpload(event) {
-            const files = Array.from(event.target.files || []);
-            if (files.length === 0) return;
+        // Keep attachment bytes in IndexedDB; object URLs are recreated after each page load.
+        const ATTACHMENT_DB_NAME = 'grad-studies-checklist-files';
+        const ATTACHMENT_DB_VERSION = 1;
+        const ATTACHMENT_STORE = 'attachments';
+        let attachmentDbPromise;
 
-            const list = getFormAttachments(activeFormKey);
-            files.forEach(file => {
-                const url = URL.createObjectURL(file);
-                list.push({
-                    id: 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
-                    name: file.name,
-                    type: file.type,
-                    size: file.size,
-                    isPdf: file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'),
-                    isImage: file.type.startsWith('image/'),
-                    url: url
+        function openAttachmentDb() {
+            if (!('indexedDB' in window)) return Promise.reject(new Error('เบราว์เซอร์นี้ไม่รองรับ IndexedDB'));
+            if (!attachmentDbPromise) {
+                attachmentDbPromise = new Promise((resolve, reject) => {
+                    const request = indexedDB.open(ATTACHMENT_DB_NAME, ATTACHMENT_DB_VERSION);
+                    request.onupgradeneeded = () => {
+                        if (!request.result.objectStoreNames.contains(ATTACHMENT_STORE)) {
+                            request.result.createObjectStore(ATTACHMENT_STORE, { keyPath: 'id' });
+                        }
+                    };
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error || new Error('เปิดพื้นที่จัดเก็บไฟล์ไม่สำเร็จ'));
+                });
+            }
+            return attachmentDbPromise;
+        }
+
+        async function saveAttachmentBlob(record) {
+            const db = await openAttachmentDb();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(ATTACHMENT_STORE, 'readwrite');
+                tx.objectStore(ATTACHMENT_STORE).put(record);
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error || new Error('บันทึกไฟล์ไม่สำเร็จ'));
+                tx.onabort = () => reject(tx.error || new Error('บันทึกไฟล์ถูกยกเลิก'));
+            });
+        }
+
+        async function deleteAttachmentBlob(id) {
+            try {
+                const db = await openAttachmentDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(ATTACHMENT_STORE, 'readwrite');
+                    tx.objectStore(ATTACHMENT_STORE).delete(id);
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error || new Error('ลบไฟล์ไม่สำเร็จ'));
+                });
+            } catch (error) {
+                console.warn('Could not remove stored attachment', error);
+            }
+        }
+
+        async function loadAttachmentBlobs() {
+            const db = await openAttachmentDb();
+            return new Promise((resolve, reject) => {
+                const request = db.transaction(ATTACHMENT_STORE, 'readonly').objectStore(ATTACHMENT_STORE).getAll();
+                request.onsuccess = () => resolve(request.result || []);
+                request.onerror = () => reject(request.error || new Error('อ่านไฟล์แนบไม่สำเร็จ'));
+            });
+        }
+
+        function hydrateAttachmentUrls() {
+            return loadAttachmentBlobs().then(records => {
+                records.forEach(record => {
+                    const list = getFormAttachments(record.formKey);
+                    const item = list.find(file => file.id === record.id);
+                    if (item) {
+                        if (item.url) URL.revokeObjectURL(item.url);
+                        item.url = URL.createObjectURL(record.blob);
+                    }
                 });
             });
+        }
+
+        async function handleAttachmentUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+
+            const list = getFormAttachments(activeFormKey);
+            let added = 0;
+            let failed = 0;
+            for (const file of files) {
+                const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                const isImage = file.type.startsWith('image/');
+                if (!isPdf && !isImage) { failed++; continue; }
+                const id = 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+                const entry = {
+                    id, name: file.name, type: file.type || (isPdf ? 'application/pdf' : 'image/*'),
+                    size: file.size, isPdf, isImage, url: URL.createObjectURL(file)
+                };
+                try {
+                    await saveAttachmentBlob({ id, formKey: activeFormKey, blob: file });
+                    list.push(entry);
+                    added++;
+                } catch (error) {
+                    URL.revokeObjectURL(entry.url);
+                    failed++;
+                }
+            }
 
             event.target.value = '';
             renderAttachmentsList();
-            showToast(`แนบไฟล์เอกสารจำนวน ${files.length} ไฟล์เรียบร้อยแล้ว`, 'success');
+            if (added) showToast(`แนบและบันทึกไฟล์จำนวน ${added} ไฟล์เรียบร้อยแล้ว`, 'success');
+            if (failed) showToast(`บันทึกไฟล์ไม่ได้ ${failed} ไฟล์ กรุณาตรวจสอบพื้นที่จัดเก็บและชนิดไฟล์`, 'error');
         }
 
         function formatFileSize(bytes) {
@@ -1833,7 +1910,9 @@
             const idx = list.findIndex(f => f.id === fileId);
             if (idx !== -1) {
                 URL.revokeObjectURL(list[idx].url);
+                const removedId = list[idx].id;
                 list.splice(idx, 1);
+                deleteAttachmentBlob(removedId);
                 renderAttachmentsList();
                 showToast('ลบไฟล์แนบเรียบร้อยแล้ว', 'info');
             }
@@ -2412,8 +2491,12 @@
         }
 
         // Initialize on Window Load
-        window.onload = function() {
+        window.onload = async function() {
             initState();
+            await hydrateAttachmentUrls().catch(error => {
+                console.warn('Attachment persistence is unavailable', error);
+                showToast('ยังเปิดไฟล์แนบเดิมไม่ได้ในเบราว์เซอร์นี้', 'error');
+            });
             renderAll();
         };
     </script>
