@@ -797,13 +797,14 @@
                     { id: '2', text: '2. คะแนนเฉลี่ยตลอดหลักสูตร (G.P.A.) ไม่น้อยกว่า 3.00', isGroup: false, hasGpaInput: true },
                     { id: '3', text: '3. มีผลสอบ “ผ่าน” ความรู้ภาษาอังกฤษตามเกณฑ์มาตรฐานความรู้ภาษาอังกฤษ', isGroup: false },
                     { id: '4', text: '4. ระยะเวลาการทำวิจัย วิทยานิพนธ์ไม่น้อยกว่า 90 วัน / สารนิพนธ์ ไม่น้อยกว่า 45 วัน', isGroup: false },
-                    { id: '5', text: '5. คณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
-                    { id: '5.1', text: '- คุณสมบัติของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
-                    { id: '5.2', text: '- องค์ประกอบของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
-                    { id: '6', text: '6. กำหนดสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
-                    { id: '6.1', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
-                    { id: '6.2', text: '- ข้อมูลกำหนดสอบ วัน, เวลา, สถานที่สอบ ครบถ้วน', indent: true },
-                    { id: '7', text: '7. เอกสารรับรองจริยธรรม (COA)', isGroup: false },
+                    { id: '5', text: '5. Thesis/Thematic paper draft file', isGroup: false },
+                    { id: '6', text: '6. คณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '6.1', text: '- คุณสมบัติของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '6.2', text: '- องค์ประกอบของคณะกรรมการสอบวิทยานิพนธ์/สารนิพนธ์', indent: true },
+                    { id: '7', text: '7. กำหนดสอบวิทยานิพนธ์/สารนิพนธ์', isGroup: true },
+                    { id: '7.1', text: '- ประธานหลักสูตรฯ ให้ความเห็นชอบก่อนกำหนดสอบฯ 15 วัน', indent: true },
+                    { id: '7.2', text: '- ข้อมูลกำหนดสอบ วัน, เวลา, สถานที่สอบ ครบถ้วน', indent: true },
+                    { id: '8', text: '8. เอกสารรับรองจริยธรรม (COA)', isGroup: false },
                 ]
             },
             'BT48': {
@@ -1045,6 +1046,26 @@
                         appState[k].opt2CheckApprove = (appState[k].officerDecision === 'option2');
                     }
                 }
+            });
+
+            // บฑ.2 ข้อเดิม 5-7 ถูกเลื่อนเป็น 6-8 (เพิ่มข้อ 5 draft file) ย้ายผลตรวจที่บันทึกไว้ให้ตรงข้อใหม่
+            const bt2 = appState['BT2'] && appState['BT2'].checklist;
+            if (bt2 && bt2['7'] && !bt2['8']) {
+                const old = { ...bt2 };
+                const map = { '5': '6', '5.1': '6.1', '5.2': '6.2', '6': '7', '6.1': '7.1', '6.2': '7.2', '7': '8' };
+                Object.keys(map).forEach(k => { delete bt2[k]; });
+                Object.entries(map).forEach(([from, to]) => { if (old[from]) bt2[to] = old[from]; });
+            }
+
+            // เติมข้อที่ยังไม่มีในข้อมูลที่บันทึกไว้ (กันกดปุ่มแล้วระบบค้างเมื่อมีการเพิ่มข้อใหม่)
+            Object.keys(FORMS_CONFIG).forEach(k => {
+                const def = createDefaultFormState(k);
+                Object.keys(def).forEach(f => { if (appState[k][f] === undefined) appState[k][f] = def[f]; });
+                appState[k].bt2Details = { ...def.bt2Details, ...(appState[k].bt2Details || {}) };
+                if (!appState[k].checklist) appState[k].checklist = {};
+                FORMS_CONFIG[k].items.forEach(item => {
+                    if (!appState[k].checklist[item.id]) appState[k].checklist[item.id] = { status: '', note: '' };
+                });
             });
         }
 
