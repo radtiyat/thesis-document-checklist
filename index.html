@@ -487,6 +487,40 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-600/20 outline-none transition text-sm"></textarea>
                     </section>
 
+                    <!-- Section 5: Attach Source Documents (PDF / Images) -->
+                    <section id="attachments-section" class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-navy-100 text-navy-800 flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-paperclip"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base sm:text-lg font-bold text-navy-900">แนบไฟล์เอกสารต้นเรื่อง (รวมชุด Checklist)</h3>
+                                    <p class="text-xs text-slate-500">แนบไฟล์ PDF หรือรูปภาพ (เช่น ใบคำร้อง, ผลการศึกษา, COA, CV กรรมการ) เพื่อดูตัวอย่างและรวมไฟล์พิมพ์ชุดเดียวกัน</p>
+                                </div>
+                            </div>
+                            <span id="attach-count-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-navy-50 text-navy-800 border border-navy-200 shrink-0">
+                                0 ไฟล์แนบ
+                            </span>
+                        </div>
+
+                        <!-- Drag & Drop / Upload Area -->
+                        <label for="attachment-file-input"
+                            class="flex flex-col items-center justify-center w-full p-6 border-2 border-dashed border-navy-300 rounded-2xl bg-navy-50/40 hover:bg-navy-50 hover:border-navy-600 cursor-pointer transition text-center group">
+                            <div class="w-12 h-12 rounded-xl bg-white border border-navy-200 text-navy-800 flex items-center justify-center text-xl mb-2.5 shadow-sm group-hover:scale-105 transition">
+                                <i class="fa-solid fa-cloud-arrow-up text-gold-600"></i>
+                            </div>
+                            <div class="text-sm font-bold text-navy-900">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</div>
+                            <div class="text-xs text-slate-500 mt-1">รองรับไฟล์ <strong>PDF</strong> (.pdf) และรูปภาพ (JPG, PNG, WEBP) • เลือกได้หลายไฟล์พร้อมกัน</div>
+                            <input id="attachment-file-input" type="file" multiple accept=".pdf,image/*" class="hidden" onchange="handleAttachmentUpload(event)">
+                        </label>
+
+                        <!-- Attached Files List -->
+                        <div id="attachments-list" class="mt-4 space-y-2">
+                            <!-- Rendered dynamically by JS -->
+                        </div>
+                    </section>
+
                 </div>
 
                 <!-- Right Sidebar: Status & Summary Panel (4 cols) -->
@@ -617,8 +651,30 @@
                 <div id="a4-document-content" class="a4-paper">
                     <!-- Rendered A4 HTML goes here -->
                 </div>
+                <!-- Attached Documents Preview & Print Container -->
+                <div id="a4-attachments-content" class="mt-6 space-y-6">
+                    <!-- Rendered Attached PDF/Image Pages go here -->
+                </div>
             </div>
 
+        </div>
+    </div>
+
+    <!-- Single File Quick Preview Modal -->
+    <div id="file-preview-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden overflow-y-auto p-3 sm:p-6 no-print">
+        <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-navy-950 text-white px-5 py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <i class="fa-solid fa-file-pdf text-gold-400"></i>
+                    <span id="file-preview-title" class="font-bold text-sm truncate">ตัวอย่างไฟล์แนบ</span>
+                </div>
+                <button onclick="closeFilePreviewModal()" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="file-preview-body" class="flex-1 bg-slate-100 overflow-auto p-4 flex items-center justify-center min-h-[70vh]">
+                <!-- Preview content -->
+            </div>
         </div>
     </div>
 
@@ -903,6 +959,8 @@
         const STORAGE_KEY = 'grad_studies_checklist_v2';
         let activeFormKey = 'BT35';
         let appState = {};
+        // In-memory storage for attached files per form key (not persisted in localStorage due to size limits)
+        let attachmentsByForm = {};
 
         function createDefaultFormState(formKey) {
             const config = FORMS_CONFIG[formKey];
@@ -1188,6 +1246,7 @@
             document.getElementById('opt2Reviewer').value = state.opt2Reviewer || '';
             document.getElementById('opt2ReviewerDate').value = state.opt2ReviewerDate || '';
 
+            renderAttachmentsList();
             updateSummarySidebar();
         }
 
@@ -1685,10 +1744,126 @@
 
         function confirmClearForm() {
             appState[activeFormKey] = createDefaultFormState(activeFormKey);
+            attachmentsByForm[activeFormKey] = [];
             renderAll();
             saveToLocalStorage(false);
             closeClearModal();
             showToast('ล้างข้อมูลแบบฟอร์มเรียบร้อยแล้ว', 'info');
+        }
+
+        // ============================================================================
+        // 5.5. ATTACHMENT MANAGEMENT (PDF & IMAGES)
+        // ============================================================================
+        function getFormAttachments(formKey) {
+            if (!attachmentsByForm[formKey]) {
+                attachmentsByForm[formKey] = [];
+            }
+            return attachmentsByForm[formKey];
+        }
+
+        function handleAttachmentUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            const list = getFormAttachments(activeFormKey);
+            files.forEach(file => {
+                const url = URL.createObjectURL(file);
+                list.push({
+                    id: 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+                    name: file.name,
+                    type: file.type,
+                    size: file.size,
+                    isPdf: file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'),
+                    isImage: file.type.startsWith('image/'),
+                    url: url
+                });
+            });
+
+            event.target.value = '';
+            renderAttachmentsList();
+            showToast(`แนบไฟล์เอกสารจำนวน ${files.length} ไฟล์เรียบร้อยแล้ว`, 'success');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function renderAttachmentsList() {
+            const list = getFormAttachments(activeFormKey);
+            const badge = document.getElementById('attach-count-badge');
+            const container = document.getElementById('attachments-list');
+            if (!badge || !container) return;
+
+            badge.textContent = `${list.length} ไฟล์แนบ`;
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">ยังไม่มีไฟล์เอกสารต้นเรื่องที่แนบในแบบฟอร์มนี้</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map((file, idx) => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${file.isPdf ? 'bg-rose-100 text-rose-600' : 'bg-sky-100 text-sky-600'}">
+                            <i class="fa-solid ${file.isPdf ? 'fa-file-pdf' : 'fa-file-image'} text-base"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(file.name)}</div>
+                            <div class="text-[11px] text-slate-500">ลำดับที่ ${idx + 1} • ${formatFileSize(file.size)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="previewSingleAttachment('${file.id}')"
+                            class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-navy-600 hover:text-navy-900 text-xs font-semibold text-slate-700 transition flex items-center gap-1">
+                            <i class="fa-solid fa-eye"></i>
+                            <span class="hidden sm:inline">ดูตัวอย่าง</span>
+                        </button>
+                        <button type="button" onclick="removeAttachment('${file.id}')"
+                            class="w-8 h-8 rounded-lg bg-white border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-600 flex items-center justify-center transition" title="ลบไฟล์">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function removeAttachment(fileId) {
+            const list = getFormAttachments(activeFormKey);
+            const idx = list.findIndex(f => f.id === fileId);
+            if (idx !== -1) {
+                URL.revokeObjectURL(list[idx].url);
+                list.splice(idx, 1);
+                renderAttachmentsList();
+                showToast('ลบไฟล์แนบเรียบร้อยแล้ว', 'info');
+            }
+        }
+
+        function previewSingleAttachment(fileId) {
+            const list = getFormAttachments(activeFormKey);
+            const file = list.find(f => f.id === fileId);
+            if (!file) return;
+
+            document.getElementById('file-preview-title').textContent = file.name;
+            const body = document.getElementById('file-preview-body');
+            if (file.isPdf) {
+                body.innerHTML = `<iframe src="${file.url}" class="w-full h-[78vh] rounded-lg border border-slate-300 bg-white"></iframe>`;
+            } else if (file.isImage) {
+                body.innerHTML = `<img src="${file.url}" alt="${escapeHtml(file.name)}" class="max-w-full max-h-[78vh] rounded-lg shadow-md border border-slate-200">`;
+            } else {
+                body.innerHTML = `<div class="text-sm text-slate-600">ไม่รองรับการแสดงตัวอย่างไฟล์ประเภทนี้</div>`;
+            }
+
+            const modal = document.getElementById('file-preview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('block');
+        }
+
+        function closeFilePreviewModal() {
+            const modal = document.getElementById('file-preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('block');
+            document.getElementById('file-preview-body').innerHTML = '';
         }
 
         // ============================================================================
@@ -1963,6 +2138,28 @@
         function openPreviewModal() {
             const docHtml = generateDocumentHTML();
             document.getElementById('a4-document-content').innerHTML = docHtml;
+
+            const attContainer = document.getElementById('a4-attachments-content');
+            const attachments = getFormAttachments(activeFormKey);
+            if (attContainer) {
+                if (attachments.length === 0) {
+                    attContainer.innerHTML = '';
+                } else {
+                    attContainer.innerHTML = attachments.map((file, idx) => `
+                        <div class="a4-paper" style="page-break-before: always; break-before: page;">
+                            <div style="font-weight:bold; font-size:13px; margin-bottom:8px; padding-bottom:4px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between;">
+                                <span>เอกสารแนบต้นเรื่อง ลำดับที่ ${idx + 1}: ${escapeHtml(file.name)}</span>
+                                <span style="font-weight:normal; color:#475569; font-size:11.5px;">${escapeHtml(FORMS_CONFIG[activeFormKey].code)}</span>
+                            </div>
+                            ${file.isImage
+                                ? `<div style="text-align:center;"><img src="${file.url}" alt="${escapeHtml(file.name)}" style="max-width:100%; max-height:255mm; object-fit:contain; border:1px solid #e2e8f0;"></div>`
+                                : `<iframe src="${file.url}" style="width:100%; height:255mm; border:1px solid #cbd5e1;"></iframe>`
+                            }
+                        </div>
+                    `).join('');
+                }
+            }
+
             const modal = document.getElementById('print-modal');
             modal.classList.remove('hidden');
             modal.classList.add('block');
@@ -1979,9 +2176,16 @@
         function printWithCustomFilename() {
             const originalTitle = document.title;
             const cfg = FORMS_CONFIG[activeFormKey];
+            const st = appState[activeFormKey];
             const formThaiCode = cfg.code.split('/')[0].trim();
-            const studentId = (appState[activeFormKey].studentId || '').trim();
-            const customTitle = studentId ? `${formThaiCode} (${studentId})` : formThaiCode;
+            const studentName = (st.studentName || '').trim();
+            const studentId = (st.studentId || '').trim().replace(/\//g, '-');
+
+            // สร้างชื่อไฟล์ตามรูปแบบ: (ต้นเรื่อง บฑ.xx) ชื่อ-นามสกุล รหัสนักศึกษา
+            const parts = [`(ต้นเรื่อง ${formThaiCode})`];
+            if (studentName) parts.push(studentName);
+            if (studentId) parts.push(studentId);
+            const customTitle = parts.join(' ');
 
             document.title = customTitle;
             window.print();
