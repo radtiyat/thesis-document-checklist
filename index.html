@@ -726,7 +726,7 @@
         const MAIN_FORM_KEYS = ['BT35', 'BT27', 'BT39', 'BT1', 'BT2'];
         const GENERAL_FORM_KEYS = [
             'BT48', 'BT24', 'BT25', 'BT28', 'BT29', 'BT30', 'ALLOW_TOOL',
-            'LATE_BT37', 'EXTEND_PROPOSAL', 'REQ_TOOL', 'INTERNSHIP_REQ', 'ABROAD_REQ'
+            'LATE_BT37', 'EXTEND_PROPOSAL', 'REQ_TOOL', 'INTERNSHIP_REQ', 'ABROAD_REQ', 'DOMESTIC_REQ'
         ];
 
         const FORMS_CONFIG = {
@@ -986,14 +986,29 @@
             'ABROAD_REQ': {
                 code: 'ขออนุมัติไปต่างประเทศ',
                 isGeneral: true,
-                headerMode: 'prog_fac',
-                shortName: 'ขออนุมัติเดินทางไปเสนอผลงานวิจัย/ประชุมวิชาการ ณ ต่างประเทศ',
+                headerMode: 'student_detail_line',
+                shortName: 'ขออนุมัติเดินทางไปเสนอผลงานวิจัย/ประชุมวิชาการ ต่างประเทศ',
                 headerSubtitle: 'การตรวจสอบเอกสารคำร้องทั่วไป',
-                title: 'ขออนุมัติเดินทางไปเสนอผลงานวิจัย/ประชุมวิชาการ ณ ต่างประเทศ',
+                title: 'ขออนุมัติเดินทางไปเสนอผลงานวิจัย/ประชุมวิชาการ ต่างประเทศ',
                 items: [
                     { id: '1', text: 'รายละเอียด ชื่อหลักสูตร, สาขาวิชา, คณะ', isGroup: false },
                     { id: '2', text: 'เอกสารตอบกลับจากต่างประเทศ', isGroup: false },
                     { id: '3', text: '- ระบุข้อมูล (ประเทศ, สถานที่ เสนอผลงานวิจัย/ประชุมวิชาการ)', indent: true },
+                    { id: '4', text: '- ระบุระยะเวลาในการเดินทาง ไป – กลับ', indent: true },
+                    { id: '5', text: '- ลงนามโดยผู้มีอำนาจของหลักสูตรฯ (ประธานหลักสูตรฯ, หัวหน้าภาค, คณบดี, ผู้อำนวยการ)', indent: true },
+                ]
+            },
+            'DOMESTIC_REQ': {
+                code: 'ขออนุมัติเดินทางภายในประเทศ',
+                isGeneral: true,
+                headerMode: 'prog_only',
+                shortName: 'ขออนุมัติเดินทางไปประชุมวิชาการ/ เสนอผลงานวิจัย/สัมมนา (ภายในประเทศ)',
+                headerSubtitle: 'การตรวจสอบเอกสารคำร้องทั่วไป',
+                title: 'ขออนุมัติเดินทางไปประชุมวิชาการ/ เสนอผลงานวิจัย/สัมมนา (ภายในประเทศ)',
+                items: [
+                    { id: '1', text: 'รายละเอียด ชื่อหลักสูตร, สาขาวิชา, คณะ', isGroup: false },
+                    { id: '2', text: 'ระบุรายชื่อ นศ./จำนวน ของ นศ. ที่เข้าร่วมเดินทาง', isGroup: false },
+                    { id: '3', text: '- ระบุข้อมูล (สถานที่ เสนอผลงานวิจัย/ประชุมวิชาการ/สัมมนา)', indent: true },
                     { id: '4', text: '- ระบุระยะเวลาในการเดินทาง ไป – กลับ', indent: true },
                     { id: '5', text: '- ลงนามโดยผู้มีอำนาจของหลักสูตรฯ (ประธานหลักสูตรฯ, หัวหน้าภาค, คณบดี, ผู้อำนวยการ)', indent: true },
                 ]
@@ -1157,7 +1172,7 @@
                                     ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
                                     : 'bg-amber-50/80 text-navy-900 border-amber-300 hover:bg-amber-100/70'
                             }">
-                            <option value="" ${!isGeneralActive ? 'selected' : ''} disabled class="bg-white text-slate-500">-- เลือกรายการคำร้องทั่วไป (12 แบบฟอร์ม) --</option>
+                            <option value="" ${!isGeneralActive ? 'selected' : ''} disabled class="bg-white text-slate-500">-- เลือกรายการคำร้องทั่วไป (13 แบบฟอร์ม) --</option>
                             ${generalOptionsHtml}
                         </select>
                     </div>
