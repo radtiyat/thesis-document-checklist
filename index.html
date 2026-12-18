@@ -725,7 +725,7 @@
         // ============================================================================
         const MAIN_FORM_KEYS = ['BT35', 'BT27', 'BT39', 'BT1', 'BT2'];
         const GENERAL_FORM_KEYS = [
-            'BT48', 'BT28', 'BT29', 'BT30', 'ALLOW_TOOL',
+            'BT48', 'BT24', 'BT25', 'BT28', 'BT29', 'BT30', 'ALLOW_TOOL',
             'LATE_BT37', 'EXTEND_PROPOSAL', 'REQ_TOOL', 'INTERNSHIP_REQ', 'ABROAD_REQ'
         ];
 
@@ -821,6 +821,41 @@
                     { id: '4', text: '- ระบุ ชื่อ นศ./จำนวน นศ. ที่ขอขยายภาระงาน', indent: true },
                     { id: '5', text: '- ระบุเหตุผลที่ต้องขอขยายภาระงาน', indent: true },
                     { id: '6', text: '- อาจารย์ผู้เสนอขอขยายภาระงาน, ประธานคณะกรรมการบริหารหลักสูตร, คณบดี/ผู้อำนวยการ ลงนามให้ความเห็นชอบแล้ว', indent: true },
+                ]
+            },
+            'BT24': {
+                code: 'บฑ.24',
+                nameLabel: 'ชื่อ - นามสกุล นักศึกษา และตำแหน่ง / ต้นสังกัด',
+                namePlaceholder: 'เช่น นายสมชาย ใจดี ตำแหน่งพยาบาลวิชาชีพ โรงพยาบาล...',
+                isGeneral: true,
+                headerMode: 'person_position',
+                shortName: 'บฑ.24 หนังสือส่งตัวกลับไปปฏิบัติงาน ณ ต้นสังกัด',
+                headerSubtitle: 'การตรวจสอบเอกสารคำร้องทั่วไป',
+                title: 'บฑ.24 หนังสือส่งตัวกลับไปปฏิบัติงาน ณ ต้นสังกัด',
+                items: [
+                    { id: '1', text: 'รายละเอียด ชื่อหลักสูตร, สาขาวิชา', isGroup: false },
+                    { id: '2', text: 'ชื่อต้นสังกัดก่อนเข้าศึกษาที่บัณฑิตวิทยาลัย', isGroup: false },
+                    { id: '3', text: '- ระบุข้อมูล (ตำแหน่งผู้บังคับบัญชา) ให้ทำหนังสือขออนุญาตจากหน่วยงาน ครบถ้วน', indent: true },
+                    { id: '4', text: '- ระบุวันที่กลับไปปฏิบัติ, เบอร์โทร, อีเมล์ (นักศึกษา)', indent: true },
+                    { id: '5', text: '- นักศึกษาลงชื่อในคำร้องครบถ้วน', indent: true },
+                ]
+            },
+            'BT25': {
+                code: 'บฑ.25',
+                nameLabel: 'ชื่อ - นามสกุล นักศึกษา และตำแหน่ง / ต้นสังกัด',
+                namePlaceholder: 'เช่น นายสมชาย ใจดี ตำแหน่งพยาบาลวิชาชีพ โรงพยาบาล...',
+                isGeneral: true,
+                headerMode: 'person_position',
+                shortName: 'บฑ.25 หนังสือขอขยายเวลาศึกษาต่อ (ต้นสังกัด)',
+                headerSubtitle: 'การตรวจสอบเอกสารคำร้องทั่วไป',
+                title: 'บฑ.25 หนังสือขอขยายเวลาศึกษาต่อ (ต้นสังกัด)',
+                items: [
+                    { id: '1', text: 'รายละเอียด ชื่อหลักสูตร, สาขาวิชา', isGroup: false },
+                    { id: '2', text: 'ชื่อต้นสังกัดก่อนเข้าศึกษาที่บัณฑิตฯ', isGroup: false },
+                    { id: '3', text: '- ระบุข้อมูล (ชื่อ-ตำแหน่ง) ให้ทำหนังสือขออนุญาตจากหน่วยงาน ครบถ้วน', indent: true },
+                    { id: '4', text: '- ระยะเวลาในการขอขยายเวลา, เหตุผลในการขอขยายเวลาศึกษาต่อ (อยู่ในเกณฑ์ของประกาศบัณฑิตฯ)', indent: true },
+                    { id: '5', text: '- เบอร์โทร, อีเมล์ (นักศึกษา)', indent: true },
+                    { id: '6', text: '- ประธานควบคุมฯ/ประธานกรรมการบริหารหลักสูตร ลงนามให้ความเห็นชอบแล้ว', indent: true },
                 ]
             },
             'BT28': {
@@ -1122,7 +1157,7 @@
                                     ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
                                     : 'bg-amber-50/80 text-navy-900 border-amber-300 hover:bg-amber-100/70'
                             }">
-                            <option value="" ${!isGeneralActive ? 'selected' : ''} disabled class="bg-white text-slate-500">-- เลือกรายการคำร้องทั่วไป (10 แบบฟอร์ม) --</option>
+                            <option value="" ${!isGeneralActive ? 'selected' : ''} disabled class="bg-white text-slate-500">-- เลือกรายการคำร้องทั่วไป (12 แบบฟอร์ม) --</option>
                             ${generalOptionsHtml}
                         </select>
                     </div>
@@ -1209,8 +1244,8 @@
                     } else if (cfg.headerMode === 'person_position') {
                         wrapName.classList.remove('hidden');
                         wrapName.classList.add('sm:col-span-2');
-                        lblName.innerHTML = 'ชื่อ - นามสกุล และตำแหน่ง / หน่วยงานเจ้าของเครื่องมือ';
-                        inputName.placeholder = 'เช่น นางสาวพัชรี ศรีกุล ตำแหน่งพยาบาลวิชาชีพปฏิบัติการ โรงพยาบาล...';
+                        lblName.innerHTML = escapeHtml(cfg.nameLabel || 'ชื่อ - นามสกุล และตำแหน่ง / หน่วยงานเจ้าของเครื่องมือ');
+                        inputName.placeholder = cfg.namePlaceholder || 'เช่น นางสาวพัชรี ศรีกุล ตำแหน่งพยาบาลวิชาชีพปฏิบัติการ โรงพยาบาล...';
                     } else if (cfg.headerMode === 'student_fac') {
                         wrapName.classList.remove('hidden');
                         lblName.innerHTML = 'ชื่อ - นามสกุล <span class="text-rose-500">*</span>';
