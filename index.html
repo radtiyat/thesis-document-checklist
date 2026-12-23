@@ -1890,11 +1890,14 @@
             const pages = [];
             for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
                 const page = await pdfDoc.getPage(pageNum);
-                const viewport = page.getViewport({ scale: 3.5 });
+                // คมชัดระดับงานพิมพ์ (สูงสุด 4.5 เท่า) แต่ด้านยาวไม่เกิน 3600px กันเบราว์เซอร์ค้าง/หน้าว่างบน iPad กับเอกสารหน้าใหญ่
+                const baseViewport = page.getViewport({ scale: 1.0 });
+                const scale = Math.min(4.5, 3600 / Math.max(baseViewport.width, baseViewport.height));
+                const viewport = page.getViewport({ scale: scale });
                 const canvas = document.createElement('canvas');
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
-                await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport, intent: 'print' }).promise;
                 pages.push(canvas.toDataURL('image/png'));
             }
             file.pdfPages = pages; // เก็บไว้ เปิดตัวอย่างครั้งถัดไปไม่ต้องแปลงใหม่
@@ -1964,7 +1967,7 @@
                         for (const imgDataUrl of pages) {
                             renderedPages.push(`
                                 <div class="a4-paper att-page" style="page-break-before: always; break-before: page; padding: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff;">
-                                    <img src="${imgDataUrl}" style="width: 100%; height: auto; max-height: 297mm; object-fit: contain; display: block;">
+                                    <img src="${imgDataUrl}" style="width: 100%; height: auto; max-height: 297mm; object-fit: contain; display: block; image-rendering: -webkit-optimize-contrast;">
                                 </div>
                             `);
                         }
