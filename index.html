@@ -662,13 +662,17 @@
                     <i class="fa-solid fa-file-pdf text-gold-400 text-lg"></i>
                     <div>
                         <h3 class="font-bold text-sm sm:text-base">ตัวอย่างเอกสารราชการ (ขนาด A4)</h3>
-                        <p class="text-xs text-navy-300">ตรวจสอบความเรียบร้อยก่อนสั่งพิมพ์หรือบันทึกเป็น PDF</p>
+                        <p class="text-xs text-navy-300">ต้องการไฟล์ PDF ให้กด "ดาวน์โหลด PDF (คมชัด)" (ถ้าสั่งพิมพ์เป็น PDF ให้เลือก "บันทึกเป็น PDF / Save as PDF" ไม่ใช่ Adobe PDF หรือ Microsoft Print to PDF ซึ่งลดความละเอียดภาพ)</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button id="print-btn" onclick="printWithCustomFilename()" class="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+                    <button id="download-pdf-btn" onclick="downloadSharpPdf()" class="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow" title="สร้างไฟล์ PDF ความละเอียดสูงโดยตรง ไม่ผ่านไดรเวอร์เครื่องพิมพ์">
+                        <i class="fa-solid fa-file-arrow-down"></i>
+                        <span>ดาวน์โหลด PDF (คมชัด)</span>
+                    </button>
+                    <button id="print-btn" onclick="printWithCustomFilename()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
                         <i class="fa-solid fa-print"></i>
-                        <span>พิมพ์ / บันทึก PDF</span>
+                        <span>พิมพ์</span>
                     </button>
                     <button onclick="closePreviewModal()" class="w-9 h-9 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-300 hover:text-white flex items-center justify-center transition" title="ปิดหน้าต่าง">
                         <i class="fa-solid fa-xmark text-lg"></i>
@@ -1913,11 +1917,13 @@
         }
 
         function setPrintButtonBusy(busy) {
-            const btn = document.getElementById('print-btn');
-            if (!btn) return;
-            btn.disabled = busy;
-            btn.classList.toggle('opacity-60', busy);
-            btn.classList.toggle('cursor-wait', busy);
+            ['print-btn', 'download-pdf-btn'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                btn.disabled = busy;
+                btn.classList.toggle('opacity-60', busy);
+                btn.classList.toggle('cursor-wait', busy);
+            });
         }
 
         async function openPreviewModal() {
@@ -2397,6 +2403,200 @@
             `;
         }
 
+        // ---------------------------------------------------------------------------
+        // ดาวน์โหลด PDF คมชัด: สร้างไฟล์ในเบราว์เซอร์โดยตรง ไม่ผ่านไดรเวอร์เครื่องพิมพ์
+        // (Adobe PDF / Microsoft Print to PDF ย่อภาพเหลือ 72 dpi ทำให้เอกสารเบลอ)
+        // - หน้าตรวจสอบ: เรนเดอร์ 300 dpi
+        // - ไฟล์ PDF แนบ: คัดลอกหน้าต้นฉบับ (ตัวอักษรเวกเตอร์ คมเท่าต้นฉบับ รวมลายเซ็นอิเล็กทรอนิกส์)
+        // - รูปภาพแนบ: ใส่ไฟล์ต้นฉบับความละเอียดเต็ม
+        // ---------------------------------------------------------------------------
+        const EXPORT_LIBS = {
+            PDFLib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+            html2canvas: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'
+        };
+        const A4_PT = { w: 595.28, h: 841.89 };
+        let pdfExportBusy = false;
+
+        function loadScriptOnce(globalName, url) {
+            if (window[globalName]) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const el = document.createElement('script');
+                el.src = url;
+                el.onload = () => window[globalName] ? resolve() : reject(new Error('โหลด ' + globalName + ' ไม่สำเร็จ'));
+                el.onerror = () => { el.remove(); reject(new Error('โหลด ' + globalName + ' ไม่สำเร็จ')); };
+                document.head.appendChild(el);
+            });
+        }
+
+        function dataUrlToBytes(dataUrl) {
+            const bin = atob(dataUrl.split(',')[1]);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return bytes;
+        }
+
+        async function renderChecklistPagePng() {
+            const source = document.getElementById('a4-document-content');
+            // ทำสำเนาไว้นอกจอ เพื่อไม่ให้การเลื่อน/ย่อหน้าต่างของหน้าตัวอย่างมีผลกับภาพ
+            const holder = document.createElement('div');
+            holder.style.cssText = 'position:fixed; left:-10000px; top:0; width:210mm; background:#fff; z-index:-1;';
+            const clone = source.cloneNode(true);
+            clone.removeAttribute('id');
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            holder.appendChild(clone);
+            document.body.appendChild(holder);
+            try {
+                if (document.fonts && document.fonts.ready) await document.fonts.ready;
+                const scale = 2480 / clone.offsetWidth; // กว้าง 2480px = A4 ที่ 300 dpi
+                const canvas = await html2canvas(clone, {
+                    scale: scale,
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: false,
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: Math.max(document.documentElement.clientWidth, 1024)
+                });
+                return canvas.toDataURL('image/png');
+            } finally {
+                holder.remove();
+            }
+        }
+
+        function fitBox(w, h, boxW, boxH) {
+            const f = Math.min(boxW / w, boxH / h);
+            return { w: w * f, h: h * f, x: (boxW - w * f) / 2, y: (boxH - h * f) / 2 };
+        }
+
+        function addImagePage(outDoc, embedded, pxW, pxH) {
+            const landscape = pxW > pxH;
+            const pw = landscape ? A4_PT.h : A4_PT.w;
+            const ph = landscape ? A4_PT.w : A4_PT.h;
+            const page = outDoc.addPage([pw, ph]);
+            const b = fitBox(pxW, pxH, pw, ph);
+            page.drawImage(embedded, { x: b.x, y: b.y, width: b.w, height: b.h });
+        }
+
+        async function imageFileToPngBytes(file) {
+            const img = new Image();
+            img.src = file.url;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            return { bytes: dataUrlToBytes(canvas.toDataURL('image/png')), w: canvas.width, h: canvas.height };
+        }
+
+        async function appendImageAttachment(outDoc, file) {
+            const bytes = new Uint8Array(await file.rawFile.arrayBuffer());
+            const type = (file.rawFile.type || '').toLowerCase();
+            let embedded = null;
+            try {
+                if (type === 'image/jpeg' || type === 'image/jpg') embedded = await outDoc.embedJpg(bytes);
+                else if (type === 'image/png') embedded = await outDoc.embedPng(bytes);
+            } catch (e) {
+                embedded = null; // ไฟล์บางแบบ (เช่น JPEG CMYK) ฝังตรงไม่ได้ จะแปลงผ่าน canvas แทน
+            }
+            if (embedded) {
+                addImagePage(outDoc, embedded, embedded.width, embedded.height);
+                return;
+            }
+            const png = await imageFileToPngBytes(file);
+            addImagePage(outDoc, await outDoc.embedPng(png.bytes), png.w, png.h);
+        }
+
+        async function appendPdfAttachment(outDoc, file) {
+            try {
+                const srcBytes = await file.rawFile.arrayBuffer();
+                const src = await PDFLib.PDFDocument.load(srcBytes, { ignoreEncryption: true });
+                const copied = await outDoc.copyPages(src, src.getPageIndices());
+                for (const page of copied) {
+                    const { width, height } = page.getSize();
+                    const landscape = width > height;
+                    const tw = landscape ? A4_PT.h : A4_PT.w;
+                    const th = landscape ? A4_PT.w : A4_PT.h;
+                    const f = Math.min(tw / width, th / height);
+                    if (Math.abs(f - 1) > 0.02) page.scale(f, f); // ปรับเป็น A4 แบบเวกเตอร์ ไม่เสียความคมชัด
+                    outDoc.addPage(page);
+                }
+                return;
+            } catch (err) {
+                console.warn('Copy PDF pages failed, fallback to images:', err);
+            }
+            // สำรอง: ไฟล์ที่คัดลอกหน้าไม่ได้ (เช่น เข้ารหัส) ใช้ภาพความละเอียดสูงจาก PDF.js
+            if (!window.pdfjsLib) throw new Error('ไม่สามารถอ่านไฟล์ ' + file.name);
+            const pages = await getPdfPageImages(file);
+            for (const dataUrl of pages) {
+                const embedded = await outDoc.embedPng(dataUrlToBytes(dataUrl));
+                addImagePage(outDoc, embedded, embedded.width, embedded.height);
+            }
+        }
+
+        function triggerPdfDownload(bytes, filename) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        async function downloadSharpPdf() {
+            if (pdfExportBusy) return;
+            const btn = document.getElementById('download-pdf-btn');
+            if (btn && btn.disabled) return;
+            pdfExportBusy = true;
+            const label = btn ? btn.querySelector('span') : null;
+            const oldLabel = label ? label.textContent : '';
+            setPrintButtonBusy(true);
+            if (label) label.textContent = 'กำลังสร้าง PDF...';
+            try {
+                await loadScriptOnce('PDFLib', EXPORT_LIBS.PDFLib);
+                await loadScriptOnce('html2canvas', EXPORT_LIBS.html2canvas);
+
+                const outDoc = await PDFLib.PDFDocument.create();
+                const title = getExportFileTitle();
+                outDoc.setTitle(title);
+                outDoc.setCreator('ระบบตรวจเอกสารของกระบวนการทำวิทยานิพนธ์/สารนิพนธ์');
+
+                const checklistPng = await renderChecklistPagePng();
+                const checklistImg = await outDoc.embedPng(dataUrlToBytes(checklistPng));
+                const firstPage = outDoc.addPage([A4_PT.w, A4_PT.h]);
+                firstPage.drawImage(checklistImg, { x: 0, y: 0, width: A4_PT.w, height: A4_PT.h });
+
+                const failed = [];
+                for (const file of getFormAttachments(activeFormKey)) {
+                    try {
+                        if (file.isPdf) await appendPdfAttachment(outDoc, file);
+                        else if (file.isImage) await appendImageAttachment(outDoc, file);
+                    } catch (err) {
+                        console.error('Attachment export error:', err);
+                        failed.push(file.name);
+                    }
+                }
+
+                const bytes = await outDoc.save();
+                triggerPdfDownload(bytes, title.replace(/[\\/:*?"<>|]/g, '-') + '.pdf');
+                if (failed.length) showToast('ดาวน์โหลดแล้ว แต่ใส่ไฟล์แนบไม่ได้: ' + failed.join(', '), 'error');
+                else showToast('ดาวน์โหลดไฟล์ PDF ความละเอียดสูงเรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error('PDF export error:', err);
+                showToast('สร้าง PDF ไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต) ลองใหม่ หรือใช้ปุ่มพิมพ์แล้วเลือก "บันทึกเป็น PDF"', 'error');
+            } finally {
+                if (label) label.textContent = oldLabel;
+                pdfExportBusy = false;
+                setPrintButtonBusy(false);
+            }
+        }
+
         function closePreviewModal() {
             const modal = document.getElementById('print-modal');
             modal.classList.add('hidden');
@@ -2404,8 +2604,7 @@
             document.body.style.overflow = '';
         }
 
-        function printWithCustomFilename() {
-            const originalTitle = document.title;
+        function getExportFileTitle() {
             const cfg = FORMS_CONFIG[activeFormKey];
             const st = appState[activeFormKey];
             const formThaiCode = cfg.code.split('/')[0].trim();
@@ -2416,9 +2615,12 @@
             const parts = [`(ต้นเรื่อง ${formThaiCode})`];
             if (studentName) parts.push(studentName);
             if (studentId) parts.push(studentId);
-            const customTitle = parts.join(' ');
+            return parts.join(' ');
+        }
 
-            document.title = customTitle;
+        function printWithCustomFilename() {
+            const originalTitle = document.title;
+            document.title = getExportFileTitle();
             window.print();
             setTimeout(() => {
                 document.title = originalTitle;
