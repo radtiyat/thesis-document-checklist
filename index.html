@@ -1890,12 +1890,12 @@
             const pages = [];
             for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
                 const page = await pdfDoc.getPage(pageNum);
-                const viewport = page.getViewport({ scale: 2.0 });
+                const viewport = page.getViewport({ scale: 3.5 });
                 const canvas = document.createElement('canvas');
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
                 await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
-                pages.push(canvas.toDataURL('image/jpeg', 0.92));
+                pages.push(canvas.toDataURL('image/png'));
             }
             file.pdfPages = pages; // เก็บไว้ เปิดตัวอย่างครั้งถัดไปไม่ต้องแปลงใหม่
             return pages;
@@ -1993,25 +1993,27 @@
             }
 
             container.innerHTML = list.map((file, idx) => `
-                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition">
-                    <div class="flex items-center gap-3 min-w-0">
+                <div draggable="true"
+                    ondragstart="handleDragStart(event, ${idx})"
+                    ondragover="handleDragOver(event)"
+                    ondragenter="handleDragEnter(event)"
+                    ondragleave="handleDragLeave(event)"
+                    ondrop="handleDrop(event, ${idx})"
+                    ondragend="handleDragEnd(event)"
+                    class="attachment-drag-item flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition cursor-grab active:cursor-grabbing select-none">
+                    <div class="flex items-center gap-3 min-w-0 pointer-events-none">
+                        <div class="text-slate-400 shrink-0 pl-0.5" title="ลากเพื่อสลับลำดับ">
+                            <i class="fa-solid fa-grip-vertical text-sm"></i>
+                        </div>
                         <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${file.isPdf ? 'bg-rose-100 text-rose-600' : 'bg-sky-100 text-sky-600'}">
                             <i class="fa-solid ${file.isPdf ? 'fa-file-pdf' : 'fa-file-image'} text-base"></i>
                         </div>
                         <div class="min-w-0">
                             <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(file.name)}</div>
-                            <div class="text-[11px] text-slate-500">ลำดับที่ ${idx + 1} • ${formatFileSize(file.size)}</div>
+                            <div class="text-[11px] text-slate-500">ลำดับที่ ${idx + 1} • ${formatFileSize(file.size)} • ลากเพื่อสลับตำแหน่ง</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="moveAttachment('${file.id}', -1)" ${idx === 0 ? 'disabled' : ''}
-                            class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:border-navy-600 hover:text-navy-900 disabled:opacity-30 disabled:cursor-not-allowed text-slate-700 flex items-center justify-center transition" title="เลื่อนขึ้น">
-                            <i class="fa-solid fa-arrow-up text-xs"></i>
-                        </button>
-                        <button type="button" onclick="moveAttachment('${file.id}', 1)" ${idx === list.length - 1 ? 'disabled' : ''}
-                            class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:border-navy-600 hover:text-navy-900 disabled:opacity-30 disabled:cursor-not-allowed text-slate-700 flex items-center justify-center transition" title="เลื่อนลง">
-                            <i class="fa-solid fa-arrow-down text-xs"></i>
-                        </button>
                         <button type="button" onclick="previewSingleAttachment('${file.id}')"
                             class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-navy-600 hover:text-navy-900 text-xs font-semibold text-slate-700 transition flex items-center gap-1">
                             <i class="fa-solid fa-eye"></i>
@@ -2036,6 +2038,57 @@
             list[idx] = list[newIdx];
             list[newIdx] = temp;
             renderAttachmentsList();
+        }
+
+        let draggedAttachmentIdx = null;
+
+        function handleDragStart(event, idx) {
+            draggedAttachmentIdx = idx;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', String(idx));
+            event.currentTarget.classList.add('opacity-50', 'border-navy-500', 'bg-navy-50');
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDragEnter(event) {
+            event.preventDefault();
+            if (event.currentTarget.classList.contains('attachment-drag-item')) {
+                event.currentTarget.classList.add('border-navy-600', 'bg-navy-50/70', 'ring-2', 'ring-navy-500/20');
+            }
+        }
+
+        function handleDragLeave(event) {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+                event.currentTarget.classList.remove('border-navy-600', 'bg-navy-50/70', 'ring-2', 'ring-navy-500/20');
+            }
+        }
+
+        function handleDrop(event, targetIdx) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('border-navy-600', 'bg-navy-50/70', 'ring-2', 'ring-navy-500/20');
+            // ถ้าลากไฟล์ใหม่จากเครื่องมาปล่อยบนรายการ ให้แนบเพิ่ม (ไม่ทิ้งไฟล์เงียบ ๆ)
+            if (draggedAttachmentIdx === null && event.dataTransfer?.files?.length) {
+                addAttachmentFiles(Array.from(event.dataTransfer.files));
+                return;
+            }
+            if (draggedAttachmentIdx === null || draggedAttachmentIdx === targetIdx) return;
+
+            const list = getFormAttachments(activeFormKey);
+            const [movedItem] = list.splice(draggedAttachmentIdx, 1);
+            list.splice(targetIdx, 0, movedItem);
+            draggedAttachmentIdx = null;
+            renderAttachmentsList();
+        }
+
+        function handleDragEnd(event) {
+            draggedAttachmentIdx = null;
+            document.querySelectorAll('.attachment-drag-item').forEach(el => {
+                el.classList.remove('opacity-50', 'border-navy-500', 'border-navy-600', 'bg-navy-50', 'bg-navy-50/70', 'ring-2', 'ring-navy-500/20');
+            });
         }
 
         function removeAttachment(fileId) {
